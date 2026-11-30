@@ -30,7 +30,8 @@ static int append(char **at,size_t *left,const char *s){
     while(*s){if(*left<=1)return 0;*(*at)++=*s++;--*left;}
     **at=0;return 1;
 }
-size_t arcade_menu_reply(const char *req,char *out,size_t capacity){
+/* Music in Games: a switch row after the games; its op flips *music. */
+size_t arcade_menu_reply(const char *req,char *out,size_t capacity,int *music){
     const char *magic="Q2SPOT/1\n";
     if(!req||!out||!capacity)return 0;
     while(*magic)if(*req++!=*magic++)return 0;
@@ -41,13 +42,16 @@ size_t arcade_menu_reply(const char *req,char *out,size_t capacity){
     while(*req&&*req!='\t'&&*req!='\r'&&*req!='\n'&&n<23)op[n++]=*req++;
     if(n==23&&*req&&*req!='\t'&&*req!='\r'&&*req!='\n')return 0;
     op[n]=0;
-    char *at=out;size_t left=capacity;int menu=eq(op,"menu");
+    char *at=out;size_t left=capacity;int menu=eq(op,"menu"),flip=eq(op,"music");
+    if(flip)*music=!*music;
     if(!append(&at,&left,"Q2SPOT/1\n")||!append(&at,&left,id)||
-       !append(&at,&left,menu?"\tok\t\t\n":"\tunsupported\t\t\n"))return 0;
+       !append(&at,&left,menu||flip?"\tok\t\t\n":"\tunsupported\t\t\n"))return 0;
     if(menu)for(unsigned i=0;i<sizeof games/sizeof games[0];++i){
         if(!append(&at,&left,"screen\t")||!append(&at,&left,games[i].uri)||
            !append(&at,&left,"\t")||!append(&at,&left,games[i].title)||
            !append(&at,&left,"\t\t\t\n"))return 0;
     }
+    if(menu&&(!append(&at,&left,"switch\tmusic\tMusic in Games\t")||
+              !append(&at,&left,*music?"on":"off")||!append(&at,&left,"\t\t\n")))return 0;
     return (size_t)(at-out);
 }

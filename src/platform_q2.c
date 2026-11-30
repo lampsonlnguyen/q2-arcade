@@ -107,6 +107,14 @@ static void load_theme(const u32 *pixels, unsigned stride) {
     arcade_theme_parse(&app.theme,config,used);
     if (app.theme.light==2) app.theme.light=bright>total/2 ? 1 : 0;
 }
+/* q2app's audio=2: the game asks for the sound, and with it the side buttons, unless Music in
+ * Games is on; the firmware gives the music back when the game ends. */
+static void take_sound(void) {
+    int fd=(int)sc(SYS_OPEN,(long)"/tmp/q2-arcade.audio",O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0644,0,0,0);
+    if(fd<0)return;
+    sc(SYS_WRITE,fd,(long)"game\n",5,0,0,0);
+    sc(SYS_CLOSE,fd,0,0,0,0,0);
+}
 static int is_menu(const char *arg){
     const char *want="--menu";
     while(*want&&*arg==*want){++arg;++want;}
@@ -148,6 +156,8 @@ int q2_main(int argc,char **argv) {
     load();
     app_init(&app,now_ms(),saved.blocks,saved.breakout);
     load_theme(pixels+front*stride,stride);
+    app.music=arcade_music();
+    if(!app.music)take_sound();
     if(game!=ARCADE_MENU)app_launch(&app,game);
     unsigned visible=front;
     int can_pan=rows>=2*SCREEN_W && (front==0||front==SCREEN_W);
@@ -187,6 +197,7 @@ int q2_main(int argc,char **argv) {
         long n=sc(SYS_RECV,input,(long)message,sizeof message-1,MSG_DONTWAIT,0,0);
         if(n>0){
             message[n]=0;
+            app.now=now_ms();
             if(app_input(&app,message))redraw=1;
         }
     }

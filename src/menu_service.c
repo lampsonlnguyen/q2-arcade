@@ -1,10 +1,21 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "browse.h"
 extern long sc(long,long,long,long,long,long,long);
-enum {READ=4003,CLOSE=4006,UNLINK=4010,ACCEPT=4168,BIND=4169,
+enum {READ=4003,OPEN=4005,CLOSE=4006,UNLINK=4010,ACCEPT=4168,BIND=4169,
       LISTEN=4174,SEND=4178,SETSOCKOPT=4181,SOCKET=4183};
 #define SOCK "/tmp/q2-arcade.browse.sock"
+#define MUSIC "/mnt/mmc/.arcade/music" /* there: Music in Games is on */
 static void close_fd(int fd){sc(CLOSE,fd,0,0,0,0,0);}
+int arcade_music(void){
+    int fd=(int)sc(OPEN,(long)MUSIC,0x80000,0,0,0,0);
+    if(fd<0)return 0;
+    close_fd(fd);return 1;
+}
+static void set_music(int on){
+    if(!on){sc(UNLINK,(long)MUSIC,0,0,0,0,0);return;}
+    int fd=(int)sc(OPEN,(long)MUSIC,0x80000|0x100|1,0644,0,0,0);
+    if(fd>=0)close_fd(fd);
+}
 static void reply(int fd){
     char request[8193],out[1024];unsigned used=0;
     long timeout[2]={2,0};
@@ -19,7 +30,9 @@ static void reply(int fd){
     }
     if(used==sizeof request-1)return;
     request[used]=0;
-    size_t len=arcade_menu_reply(request,out,sizeof out),sent=0;
+    int music=arcade_music(),was=music;
+    size_t len=arcade_menu_reply(request,out,sizeof out,&music),sent=0;
+    if(music!=was)set_music(music);
     while(sent<len){
         long n=sc(SEND,fd,(long)(out+sent),len-sent,0x4000,0,0);
         if(n==-4)continue;

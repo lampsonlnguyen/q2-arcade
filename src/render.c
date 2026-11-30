@@ -241,7 +241,7 @@ static void blocks(u32*d,unsigned s,const ArcadeApp*a) {
         }
     text(d,s,247,235,"BEST",DIM,1);
     number(d,s,247,248,a->best_blocks,WHITE,1);
-    footer(d,s,"WHEEL ROTATE  LEFT RIGHT MOVE");
+    footer(d,s,a->music?"WHEEL ROTATE  DRAG MOVE":"WHEEL ROTATE  LEFT RIGHT MOVE");
 }
 static void breakout(u32*d,unsigned s,const ArcadeApp*a) {
     const Q2Breakout*b=&a->breakout;
@@ -386,7 +386,7 @@ static void minesweeper(u32*d,unsigned s,const ArcadeApp*a){
             border(d,s,x+1,y+1,MS_CELL-2,MS_CELL-2,0xffcf64);
         border(d,s,x,y,MS_CELL,MS_CELL,OUTLINE);
     }
-    footer(d,s,"WHEEL MOVE  CENTER REVEAL  PLAY FLAG");
+    footer(d,s,a->music?"WHEEL MOVE  TAP REVEAL  HOLD FLAG":"WHEEL MOVE  CENTER REVEAL  PLAY FLAG");
 }
 
 static void originals(u32*d,unsigned s,const ArcadeApp*a){
@@ -443,7 +443,7 @@ static void originals(u32*d,unsigned s,const ArcadeApp*a){
         fill(d,s,77,62,220,220,PANEL);border(d,s,77,62,220,220,OUTLINE);
         for(int i=0;i<b->len;i++){int pos=b->body[(b->tail+i)%SN_CELLS];fill(d,s,78+pos%20*11,63+pos/20*11,9,9,i==b->len-1?WHITE:CYAN);}
         disc(d,s,82+b->food%20*11,67+b->food/20*11,4,0xe86666);
-        footer(d,s,"LEFT RIGHT TURN RETURN PAUSE");
+        footer(d,s,a->music?"TAP LEFT RIGHT TURN RETURN PAUSE":"LEFT RIGHT TURN RETURN PAUSE");
     }
 }
 
@@ -514,7 +514,7 @@ static void pool_render(u32*d,unsigned s,const ArcadeApp*a){
     text(d,s,15,279,"POWER",WHITE,1);
     fill(d,s,60,281,155,9,OUTLINE);fill(d,s,60,281,p->power*155/100,9,0xe8bc42);
     text(d,s,232,279,p->ball_in_hand?"PLACE CUE":p->moving?"ROLLING":p->turn&&!p->local?"CPU AIMING":"AIM / SHOOT",WHITE,1);
-    footer(d,s,p->ball_in_hand?"TOUCH TABLE TO PLACE CUE":"WHEEL AIM  HOLD CENTER SHOOT  PLAY POWER");
+    footer(d,s,p->ball_in_hand?"TOUCH TABLE TO PLACE CUE":a->music?"WHEEL AIM  HOLD CENTER SHOOT  TAP POWER":"WHEEL AIM  HOLD CENTER SHOOT  PLAY POWER");
 }
 
 void app_render(const ArcadeApp *a, u32 *d, unsigned s) {

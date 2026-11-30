@@ -28,6 +28,9 @@ typedef struct {
     int wheel_pixel_remainder;
     unsigned best_blocks, best_breakout, seed, accumulator;
     int game, view, selection, option, wheel_remainder, dirty, quit, native_menu;
+    int music;                    /* Music in Games: the side buttons are the music's */
+    int touch_x, touch_y, dragged; /* the touch's start; dragged: 1 moved, 2 landed */
+    unsigned now, touch_at;       /* now: set by the platform before app_input */
 } ArcadeApp;
 int app_launch(ArcadeApp *app,int game);
 int app_menu_first(int selection);

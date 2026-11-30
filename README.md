@@ -43,7 +43,16 @@ LCD game ROMs or artwork are included.
 
 Within the pause menu, use the wheel or physical Left/Right buttons to select **Resume**, **Restart**, **Games**, or **Exit**, then press Centre. Return from the pause menu goes back to the arcade's game list. Touch taps on the game picker are supported.
 
-**Physical button input:** The card manifest sets `audio=1` so Q2 Pod forwards the Left, Right, and Play/Pause hardware buttons to Arcade rather than the music player. This also stops music playback while Arcade is open. Despite the flag name, Arcade does not generate audio. The wheel rotates Blocks one step per roughly quarter turn, with large flicks limited to one rotation per input packet.
+**Physical button input:** The card manifest sets `audio=2`, and each game asks Q2 Pod for the sound when it starts, so the Left, Right, and Play/Pause hardware buttons reach the game rather than the music player. This also pauses the music while a game is open; music from the card plays on from where it was when you leave. Arcade does not generate audio.
+
+**Music in Games:** the switch at the bottom of the Arcade list keeps the music playing while you play, with Play/Pause, Previous and Next controlling it as usual, and stays as you set it. Every game then plays with the wheel, Centre and the touch screen:
+
+- **Tetris:** drag a finger left or right to move the piece a column at a time, and down to drop it faster. Taps work as before.
+- **Snake:** tap the left or right half of the screen to turn.
+- **Minesweeper:** press and hold a cell to flag it.
+- **Pool:** tap the power bar to set the power.
+
+The other games need no change. With Music in Games on, Q2 Pod ends a game after 2 minutes without input, as it does for any game without the sound, unless Smart Awake is on. The wheel rotates Blocks one step per roughly quarter turn, with large flicks limited to one rotation per input packet.
 
 High scores for Tetris and Breakout are saved to `.arcade/highscores` on the SD card.
 
@@ -124,7 +133,7 @@ The installation ZIP includes a matching purple arcade cabinet icon at 128, 52 a
 
 ## Native game selection
 
-Arcade follows Mixtape and Utilities using Q2SPOT/1 on /tmp/q2-arcade.browse.sock. Its manifest uses row=games rather than game=1 so firmware opens a native list. Each screen row launches the existing executable with Q2_URI; selecting Games, Exit or Back from pause returns to the native page. The menu process runs from RAM and never opens the framebuffer. Direct execution without Q2_URI retains the legacy launcher for diagnostics. The audio=1 flag gives each game the physical side buttons. Requires firmware supporting screen rows and row=games, including Q2 Pod 1.9.6.
+Arcade follows Mixtape and Utilities using Q2SPOT/1 on /tmp/q2-arcade.browse.sock. Its manifest uses row=games rather than game=1 so firmware opens a native list. Each screen row launches the existing executable with Q2_URI; selecting Games, Exit or Back from pause returns to the native page. The menu process runs from RAM and never opens the framebuffer. Direct execution without Q2_URI retains the legacy launcher for diagnostics. The audio=2 flag lets each game take the physical side buttons, or leave them to the music (Music in Games). Requires firmware supporting screen rows and row=games, including Q2 Pod 1.9.6.
 
 ## 8-Ball Pool
 

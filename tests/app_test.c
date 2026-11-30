@@ -120,7 +120,47 @@ static void test_originals(void){
         if(i==ORIGINAL_SUDOKU){int n=0;for(int j=0;j<81;j++)n+=!!(a.original.state.sud.cell[j]&CLUE);assert(n>0&&n<81);}
     }
 }
+/* Music in Games: touch stands in for the side buttons; off, touch is as before. */
+static void test_music(void){
+    ArcadeApp a;
+    app_init(&a,42,0,0);
+    assert(app_launch(&a,ARCADE_BLOCKS));
+    int x=a.blocks.x,y=a.blocks.y;
+    assert(!app_input(&a,"t d 160 150")&&!app_input(&a,"t m 200 150"));
+    assert(a.blocks.x==x&&a.blocks.y==y);
+    a.music=1;
+    assert(!app_input(&a,"t m 200 150")); /* no drag before a touch starts */
+    assert(!app_input(&a,"t d 160 150"));
+    assert(!app_input(&a,"t m 175 152"));
+    assert(app_input(&a,"t m 205 158")&&a.blocks.x==x+2&&a.blocks.y==y);
+    assert(!app_input(&a,"t u 205 158")&&a.blocks.y==y); /* no tap after a drag */
+    assert(!app_input(&a,"t d 160 100"));
+    assert(app_input(&a,"t m 170 145")&&a.blocks.x==x+2&&a.blocks.y==y+2);
+    assert(!app_input(&a,"t u 170 145"));
+    assert(!app_input(&a,"t d 30 150")&&app_input(&a,"t u 30 150")&&a.blocks.x==x+1); /* a tap */
+    for(int i=0;i<40&&a.blocks.y>=y;++i){
+        if(!i)assert(!app_input(&a,"t d 160 0"));
+        char m[24];snprintf(m,sizeof m,"t m 160 %d",(i+1)*20);app_input(&a,m);
+    }
+    int top=a.blocks.y;
+    assert(a.dragged==2&&!app_input(&a,"t m 160 1000")&&a.blocks.y==top); /* landed: the next piece stays put */
+
+    ArcadeApp m;
+    app_init(&m,42,0,0);
+    assert(app_launch(&m,ARCADE_MINES));
+    m.music=1;m.now=1000;
+    assert(!app_input(&m,"t d 80 70"));
+    m.now=1500;
+    assert(app_input(&m,"t u 80 70")&&m.mini.flagged[0][0]&&!m.mini.revealed[0][0]);
+    m.now=2000;assert(!app_input(&m,"t d 80 70"));
+    m.now=2100;assert(!app_input(&m,"t u 80 70")&&m.mini.flagged[0][0]); /* a tap: a flag isn't revealed */
+    m.now=3000;assert(!app_input(&m,"t d 80 70"));
+    m.now=3500;assert(app_input(&m,"t u 80 70")&&!m.mini.flagged[0][0]);
+    m.music=0;m.now=4000;assert(!app_input(&m,"t d 105 70"));
+    m.now=5000;assert(app_input(&m,"t u 105 70")&&m.mini.revealed[0][1]); /* off: a long press reveals */
+}
 int main(void) {
+    test_music();
     test_originals();
     ArcadeApp pool;app_init(&pool,42,0,0);
     assert(app_launch(&pool,ARCADE_POOL));

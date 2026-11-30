@@ -4,6 +4,7 @@
 #include <stddef.h>
 int arcade_uri(const char *uri);
 const char *arcade_env(char **env,const char *key);
-size_t arcade_menu_reply(const char *request,char *out,size_t capacity);
+size_t arcade_menu_reply(const char *request,char *out,size_t capacity,int *music);
 int arcade_menu_serve(void);
+int arcade_music(void);
 #endif

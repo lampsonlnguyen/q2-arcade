@@ -4,8 +4,8 @@
 #include <assert.h>
 #include <string.h>
 int main(void){
-    char out[1024];
-    size_t n=arcade_menu_reply("Q2SPOT/1\n42\tmenu\t\t\n",out,sizeof out);
+    char out[1024];int music=0;
+    size_t n=arcade_menu_reply("Q2SPOT/1\n42\tmenu\t\t\n",out,sizeof out,&music);
     assert(n==strlen(out)&&n>0);
     const char *expected[]={"sudoku","bricks","solitaire","snake","pong","tetris","breakout","battleship","minesweeper","pool"};
     const char *pos=out;
@@ -19,9 +19,14 @@ int main(void){
         app.option=2;assert(app_input(&app,"k u 218")&&app.quit);
     }
     assert(!strstr(pos,"screen\t"));
-    assert(!arcade_menu_reply("garbage",out,sizeof out));
-    assert(!arcade_menu_reply("Q2SPOT/1\n42\tmenu\n",out,8));
-    assert(arcade_menu_reply("Q2SPOT/1\n42\tunknown\n",out,sizeof out)&&strstr(out,"unsupported"));
+    assert(!strcmp(pos,"\t8-Ball Pool\t\t\t\nswitch\tmusic\tMusic in Games\toff\t\t\n"));
+    assert(arcade_menu_reply("Q2SPOT/1\n7\tmusic\n",out,sizeof out,&music)&&music==1);
+    assert(!strcmp(out,"Q2SPOT/1\n7\tok\t\t\n"));
+    assert(arcade_menu_reply("Q2SPOT/1\n8\tmenu\n",out,sizeof out,&music)&&strstr(out,"Music in Games\ton\t"));
+    assert(arcade_menu_reply("Q2SPOT/1\n9\tmusic\n",out,sizeof out,&music)&&music==0);
+    assert(!arcade_menu_reply("garbage",out,sizeof out,&music));
+    assert(!arcade_menu_reply("Q2SPOT/1\n42\tmenu\n",out,8,&music));
+    assert(arcade_menu_reply("Q2SPOT/1\n42\tunknown\n",out,sizeof out,&music)&&strstr(out,"unsupported")&&!music);
     char *env[]={"OTHER=1","Q2_URI=tetris",0};
     assert(!strcmp(arcade_env(env,"Q2_URI"),"tetris"));
     assert(!arcade_env(env,"Q2_UR"));

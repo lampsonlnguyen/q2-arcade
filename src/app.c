@@ -8,6 +8,8 @@ enum { KEY_RETURN = 170, KEY_PLAY = 171, KEY_PREV = 172, KEY_NEXT = 173,
 /* Q2 reports about 200 wheel units per full turn. One quarter turn rotates
  * Blocks one step, rather than ten rotations per revolution. */
 enum { WHEEL_STEP = 50 };
+/* Music in Games touch: a drag's step and a long press. Tune on a Q2. */
+enum { DRAG_PX = 20, HOLD_MS = 400 };
 static unsigned next_seed(ArcadeApp *a) { return a->seed = a->seed * 1664525u + 1013904223u; }
 void app_init(ArcadeApp *a, unsigned seed, unsigned best_blocks, unsigned best_breakout) {
     *a = (ArcadeApp){0};
@@ -33,6 +35,7 @@ static void start(ArcadeApp *a, int game) {
     a->view = VIEW_PLAY;
     a->wheel_remainder = a->wheel_pixel_remainder = 0;
     a->accumulator = 0;
+    a->dragged = 2; /* no drag until a touch starts in the game */
     if(original_game(a)){
         a->original=(OriginalGame){0};a->original.kind=game-ARCADE_SUDOKU;
         a->original.seed=next_seed(a);a->original.wheel_percent=a->theme.wheel_percent;
@@ -225,6 +228,26 @@ static int number(const char **at) {
     *at = p;
     return n * sign;
 }
+/* Music in Games, Tetris: a drag moves the piece a column for each DRAG_PX sideways and drops
+ * it a row for each DRAG_PX down, whichever way it went further; a step drops the other way's
+ * drift, and once the piece lands the rest of that drag does nothing. */
+static int drag(ArcadeApp *a, int x, int y) {
+    int moved = 0;
+    while (a->dragged != 2) {
+        int dx = x - a->touch_x, dy = y - a->touch_y, adx = dx < 0 ? -dx : dx;
+        if (adx >= DRAG_PX && adx >= dy) {
+            (void)q2_blocks_move(&a->blocks, dx > 0 ? 1 : -1);
+            a->touch_x += dx > 0 ? DRAG_PX : -DRAG_PX; a->touch_y = y;
+            a->dragged = 1;
+        } else if (dy >= DRAG_PX) {
+            a->dragged = q2_blocks_tick(&a->blocks) ? 2 : 1;
+            a->touch_y += DRAG_PX; a->touch_x = x;
+        } else break;
+        moved = 1;
+    }
+    finish(a);
+    return moved;
+}
 int app_input(ArcadeApp *a, const char *message) {
     if (!message || !message[0] || message[1] != ' ') return 0;
     if (message[0] == 'w') {
@@ -246,6 +269,15 @@ int app_input(ArcadeApp *a, const char *message) {
     }
     if (message[0] == 'k' && message[2] == 'u' && x < 2000000)
         return key(a, x);
+    if (message[0] == 't' && a->music && a->view == VIEW_PLAY &&
+        (a->game == ARCADE_BLOCKS || a->game == ARCADE_MINES)) {
+        const char *q = p;
+        int y = number(&q);
+        if (x >= 2000000 || y >= 2000000) return 0;
+        if (message[2] == 'd') { a->touch_x = x; a->touch_y = y; a->touch_at = a->now; a->dragged = 0; return 0; }
+        if (message[2] == 'm') return a->game == ARCADE_BLOCKS ? drag(a, x, y) : 0;
+        if (message[2] == 'u' && a->dragged) return 0;
+    }
     if (message[0] == 't' && message[2] == 'u') {
         int y = number(&p);
         if (x < 0 || x >= SCREEN_W || y < 0 || y >= SCREEN_H) return 0;
@@ -273,7 +305,9 @@ int app_input(ArcadeApp *a, const char *message) {
                        y<MS_BOARD_Y||y>=MS_BOARD_Y+MINI_MS_ROWS*MS_CELL)return 0;
                     a->mini.cursor=((y-MS_BOARD_Y)/MS_CELL)*MINI_MS_COLS+(x-MS_BOARD_X)/MS_CELL;
                 }
-                int acted=mini_select(&a->mini);
+                /* Music in Games: a long press flags, as Play does */
+                int acted=a->music&&a->game==ARCADE_MINES&&a->now-a->touch_at>=HOLD_MS?
+                          mini_flag(&a->mini):mini_select(&a->mini);
                 if(acted)finish(a);
                 return acted;
             }
