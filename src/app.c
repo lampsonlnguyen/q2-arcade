@@ -255,10 +255,17 @@ int app_input(ArcadeApp *a, const char *message) {
             if(a->selection>=ARCADE_GAME_COUNT-ARCADE_SUDOKU){a->selection=ARCADE_GAME_COUNT-ARCADE_SUDOKU-1;return 0;}
             return select_option(a);
         }
-        if (a->view != VIEW_PLAY && y >= 105 && y < 284) {
+        if (a->view == VIEW_PAUSE || a->view == VIEW_OVER) {
             int count = a->view == VIEW_PAUSE ? 4 : 2;
-            int index = (y - 105) / (count == 4 ? 43 : 75);
-            if (index >= 0 && index < count) { a->option = index; return select_option(a); }
+            int spacing = count == 4 ? 43 : 72;
+            if(x>=57 && x<318 && y>=123) {
+                int index=(y-123)/spacing;
+                int height=a->popup.style?32:spacing-8;
+                if(index<count && (y-123)%spacing<height) {
+                    a->option=index; return select_option(a);
+                }
+            }
+            return 0;
         }
         if (a->view == VIEW_PLAY) {
             if (y < 48) return key(a, KEY_RETURN);

@@ -18,4 +18,11 @@ void arcade_theme_defaults(ArcadeTheme *theme);
  */
 void arcade_theme_parse(ArcadeTheme *theme, const char *config, unsigned size);
 unsigned arcade_theme_accent(const ArcadeTheme *theme);
+enum { POP_OWN, POP_MINIMAL, POP_MODERN, POP_CLASSIC, POP_ROW = 32 };
+typedef struct {
+    int style;
+    unsigned box, frame, title, text, pick, pick_text;
+    unsigned head[POP_ROW], band[POP_ROW];
+} ArcadePopup;
+void arcade_popup_parse(ArcadePopup *popup, const char *value);
 #endif

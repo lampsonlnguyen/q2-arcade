@@ -148,6 +148,7 @@ int q2_main(int argc,char **argv) {
     load();
     app_init(&app,now_ms(),saved.blocks,saved.breakout);
     load_theme(pixels+front*stride,stride);
+    arcade_popup_parse(&app.popup,arcade_env(env,"Q2_POPUP"));
     if(game!=ARCADE_MENU)app_launch(&app,game);
     unsigned visible=front;
     int can_pan=rows>=2*SCREEN_W && (front==0||front==SCREEN_W);

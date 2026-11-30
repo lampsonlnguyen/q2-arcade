@@ -136,7 +136,30 @@ static void line_heading(u32*d,unsigned s,const char*name) {
     centered(d,s,10,name,WHITE,3);
     fill(d,s,20,47,335,1,OUTLINE);
 }
-static void options(u32*d,unsigned s,const char*heading,const char*const*names,int count,int selected) {
+static void options(u32*d,unsigned s,const char*heading,const char*const*names,int count,int selected,const ArcadePopup *p) {
+    if(p->style) {
+        int spacing=count==4?43:72;
+        fill(d,s,47,75,281,229,p->frame);
+        fill(d,s,48,76,279,227,p->box);
+        if(p->style==POP_CLASSIC) {
+            for(int j=0;j<POP_ROW;j++)fill(d,s,48,76+j,279,1,p->head[j]);
+            fill(d,s,48,108,279,1,p->frame);
+        }
+        centered(d,s,83,heading,p->title,3);
+        for(int i=0;i<count;i++) {
+            int y=123+i*spacing,on=i==selected;
+            if(on&&p->style==POP_MINIMAL) {
+                fill(d,s,70,y+13,6,6,p->pick);
+            } else if(on&&p->style==POP_MODERN) {
+                fill(d,s,57,y,261,32,p->pick);
+            } else if(on&&p->style==POP_CLASSIC) {
+                for(int j=0;j<POP_ROW;j++)fill(d,s,48,y+j,279,1,p->band[j]);
+            }
+            int x=p->style==POP_MODERN?(SCREEN_W-text_width(names[i],3))/2:91;
+            text(d,s,x,y+8,names[i],on?p->pick_text:p->text,3);
+        }
+        return;
+    }
     fill(d,s,57,75,261,229,BLACK);
     border(d,s,57,75,261,229,OUTLINE);
     centered(d,s,89,heading,WHITE,3);
@@ -167,7 +190,7 @@ static void footer(u32 *d,unsigned s,const char *str) {
     }
 }
 /* Q2 Pod's style conventions: Minimal = accent-framed card;
- * Modern = flat accent selection bar; Classic = light iPod with gloss band.
+ * Modern = flat accent selection bar; Classic = flat iPod-style selection.
  * These are native framebuffer approximations, not AWTK theme widgets.
  * Positions intentionally match Arcade's existing wheel/touch hitboxes. */
 static u32 blend(u32 a, u32 b, unsigned n, unsigned total) {
@@ -185,7 +208,7 @@ static void menu(u32*d,unsigned stride,int selection,const ArcadeTheme *theme) {
     u32 accent=arcade_theme_accent(theme), rule=light?0xd4d4d4:0x353535;
     u32 header=light?0xe6e6e6:0x222222;
     fill(d,stride,0,0,SCREEN_W,SCREEN_H,paper);
-    for(int y=0;y<40;y++)fill(d,stride,0,y,SCREEN_W,1,classic?blend(0xffffff,0xbfc3c8,(unsigned)y,39):header);
+    fill(d,stride,0,0,SCREEN_W,40,header);
     centered(d,stride,12,"ARCADE",ink,3);
     fill(d,stride,0,40,SCREEN_W,1,rule);
     int first=app_menu_first(selection),count=ARCADE_GAME_COUNT-ARCADE_SUDOKU;
@@ -194,8 +217,7 @@ static void menu(u32*d,unsigned stride,int selection,const ArcadeTheme *theme) {
         u32 chosen=accent,fg=0xffffff;
         if(theme->style==ARCADE_MINIMAL&&(theme->accent==0||theme->accent==7)){chosen=ink;fg=paper;}
         if(sel){
-            for(int j=0;j<MENU_ROW_H;j++)
-                fill(d,stride,17,y+j,341,1,classic?blend(blend(chosen,0xffffff,25,100),blend(chosen,0,15,100),(unsigned)j,MENU_ROW_H-1):chosen);
+            fill(d,stride,17,y,341,MENU_ROW_H,chosen);
         }else fill(d,stride,22,y+MENU_ROW_H-1,331,1,rule);
         text(d,stride,29,y+9,names[i],sel?fg:ink,3);
         text(d,stride,334,y+9,">",sel?fg:rule,3);
@@ -529,7 +551,7 @@ void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
     else minesweeper(d,s,a);
     if(a->view==VIEW_PAUSE) {
         static const char* names[]={"RESUME","RESTART","GAMES","EXIT"};
-        options(d,s,"PAUSED",names,4,a->option);
+        options(d,s,"PAUSED",names,4,a->option,&a->popup);
     } else if(a->view==VIEW_OVER) {
         static const char* names[]={"RESTART","GAMES"};
         const char *heading="GAME OVER";
@@ -541,6 +563,6 @@ void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
             else if(a->game==ARCADE_BATTLE)heading="OUT OF SHOTS";
             else if(a->game==ARCADE_MINES)heading="MINE HIT";
         }
-        options(d,s,heading,names,2,a->option);
+        options(d,s,heading,names,2,a->option,&a->popup);
     }
 }

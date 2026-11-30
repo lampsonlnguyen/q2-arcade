@@ -82,3 +82,37 @@ unsigned arcade_theme_accent(const ArcadeTheme *t) {
     };
     return colors[t->accent >= 0 && t->accent < 10 ? t->accent : 0];
 }
+
+/* Q2_POPUP protocol: accept complete palettes only; ignore future fields. */
+static int popup_word(const char *s, const char *word) {
+    while (*word && *s == *word) { ++s; ++word; }
+    return !*word && (*s == ' ' || !*s);
+}
+static const char *popup_hex(const char *s, unsigned *out) {
+    if (*s++ != ' ') return 0;
+    unsigned v = 0;
+    for (int i = 0; i < 6; ++i) {
+        char c = upper(*s++);
+        int d = c >= '0' && c <= '9' ? c-'0' : c >= 'A' && c <= 'F' ? c-'A'+10 : -1;
+        if (d < 0) return 0;
+        v = (v << 4) | (unsigned)d;
+    }
+    if (*s && *s != ' ') return 0;
+    *out = v;
+    return s;
+}
+void arcade_popup_parse(ArcadePopup *p, const char *s) {
+    *p = (ArcadePopup){0};
+    if (!s) return;
+    int style = popup_word(s,"minimal") ? POP_MINIMAL :
+                popup_word(s,"modern") ? POP_MODERN :
+                popup_word(s,"classic") ? POP_CLASSIC : POP_OWN;
+    if (!style) return;
+    while (*s && *s != ' ') ++s;
+    unsigned *colors[] = {&p->box,&p->frame,&p->title,&p->text,&p->pick,&p->pick_text};
+    for (int i=0;i<6;++i) if (!(s=popup_hex(s,colors[i]))) return;
+    if (style==POP_CLASSIC)
+        for (int i=0;i<2*POP_ROW;++i)
+            if (!(s=popup_hex(s,i<POP_ROW?&p->head[i]:&p->band[i-POP_ROW]))) return;
+    p->style=style;
+}

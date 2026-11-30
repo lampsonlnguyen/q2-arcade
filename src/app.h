@@ -25,6 +25,7 @@ typedef struct {
     Q2Mini mini;
     Q2Pool pool;
     ArcadeTheme theme;
+    ArcadePopup popup;
     int wheel_pixel_remainder;
     unsigned best_blocks, best_breakout, seed, accumulator;
     int game, view, selection, option, wheel_remainder, dirty, quit, native_menu;

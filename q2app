@@ -2,4 +2,4 @@ name=Arcade
 row=games
 stop=0
 wifi=0
-audio=1
+gameview=1

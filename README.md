@@ -43,7 +43,7 @@ LCD game ROMs or artwork are included.
 
 Within the pause menu, use the wheel or physical Left/Right buttons to select **Resume**, **Restart**, **Games**, or **Exit**, then press Centre. Return from the pause menu goes back to the arcade's game list. Touch taps on the game picker are supported.
 
-**Physical button input:** The card manifest sets `audio=1` so Q2 Pod forwards the Left, Right, and Play/Pause hardware buttons to Arcade rather than the music player. This also stops music playback while Arcade is open. Despite the flag name, Arcade does not generate audio. The wheel rotates Blocks one step per roughly quarter turn, with large flicks limited to one rotation per input packet.
+**Physical button input:** The card manifest sets `gameview=1` so supported Q2 Pod firmware forwards the physical game buttons while music continues. Hold Return and Centre together for 1.2 seconds to force quit. Arcade does not generate audio. Older firmware may not forward the side buttons. The wheel rotates Blocks one step per roughly quarter turn, with large flicks limited to one rotation per input packet.
 
 High scores for Tetris and Breakout are saved to `.arcade/highscores` on the SD card.
 
@@ -56,7 +56,7 @@ are used:
 
 - **Minimal:** themed background and accent-colored selection rows.
 - **Modern:** accent-colored selection bars and flat list layout.
-- **Classic:** light iPod-inspired layout with a glossy accent selection band.
+- **Classic:** light iPod-inspired layout with a flat accent selection band.
 
 `LIGHT=1` enables a light surface for Minimal/Modern; `LIGHT=2` (Auto)
 uses the light/dark appearance of the firmware screen at Arcade launch. The theme is captured when Arcade
@@ -95,7 +95,7 @@ Portable games and framework were developed for the `new-builtin-games` branch o
 
 ### Appearance
 
-Arcade reads `/mnt/data/config.ini` when opened and follows Q2 Pod’s Minimal, Modern, or Classic theme, its saved accent, and Light Mode. Auto Light Mode inherits the visible firmware screen’s light/dark appearance at launch; reopen Arcade after a theme change or a day/night transition. Classic uses a glossy selection gradient. Game pieces keep distinct colors for readability. Bottom hints use compact 3×5 lettering centered inside the rounded screen.
+Arcade reads `/mnt/data/config.ini` when opened and follows Q2 Pod’s Minimal, Modern, or Classic theme, its saved accent, and Light Mode. Auto Light Mode inherits the visible firmware screen’s light/dark appearance at launch; reopen Arcade after a theme change or a day/night transition. The fallback launcher uses flat colors. Pause and game-over dialogs use the firmware's Q2_POPUP palette when available, including Classic's supplied title and selection rows. Game pieces keep distinct colors for readability. Bottom hints use compact 3×5 lettering centered inside the rounded screen.
 
 Menu rows are compact (35-pixel spacing) to leave room for additional entries. Interface text uses smooth glyphs close to the original size, with centered headings and safe screen margins.
 
@@ -124,7 +124,7 @@ The installation ZIP includes a matching purple arcade cabinet icon at 128, 52 a
 
 ## Native game selection
 
-Arcade follows Mixtape and Utilities using Q2SPOT/1 on /tmp/q2-arcade.browse.sock. Its manifest uses row=games rather than game=1 so firmware opens a native list. Each screen row launches the existing executable with Q2_URI; selecting Games, Exit or Back from pause returns to the native page. The menu process runs from RAM and never opens the framebuffer. Direct execution without Q2_URI retains the legacy launcher for diagnostics. The audio=1 flag gives each game the physical side buttons. Requires firmware supporting screen rows and row=games, including Q2 Pod 1.9.6.
+Arcade follows Mixtape and Utilities using Q2SPOT/1 on /tmp/q2-arcade.browse.sock. Its manifest uses row=games rather than game=1 so firmware opens a native list. Each screen row launches the existing executable with Q2_URI; selecting Games, Exit or Back from pause returns to the native page. The menu process runs from RAM and never opens the framebuffer. Direct execution without Q2_URI retains the legacy launcher for diagnostics. The gameview=1 flag retains physical game controls without taking audio ownership on supported firmware. Requires firmware supporting screen rows and row=games, including Q2 Pod 1.9.6.
 
 ## 8-Ball Pool
 
