@@ -389,6 +389,9 @@ static void minesweeper(u32*d,unsigned s,const ArcadeApp*a){
     footer(d,s,a->music?"WHEEL MOVE  TAP REVEAL  HOLD FLAG":"WHEEL MOVE  CENTER REVEAL  PLAY FLAG");
 }
 
+#include "solitaire_canvas.inc"
+#include "solitaire_paint.inc"
+
 static void originals(u32*d,unsigned s,const ArcadeApp*a){
     const OriginalGame*g=&a->original;
     if(g->kind==ORIGINAL_SUDOKU){
@@ -418,24 +421,8 @@ static void originals(u32*d,unsigned s,const ArcadeApp*a){
         disc(d,s,187+b->x/65536,174+b->y/65536,4,WHITE);
         if(b->state==AIM)centered(d,s,168,"CENTER LAUNCH",WHITE,1);
     }else if(g->kind==ORIGINAL_SOLITAIRE){
-        const struct solitaire*b=&g->state.sol;
-        static const unsigned char col[PILES]={0,1,3,4,5,6,0,1,2,3,4,5,6};
-        static const char *const ranks[]={"A","2","3","4","5","6","7","8","9","10","J","Q","K"};
-        static const char *const suits[]={"S","H","D","C"};
-        line_heading(d,s,"SOLITAIRE");
-        for(int p=0;p<PILES;p++){
-            int x=18+49*col[p],y=p<TABLEAU?58:116,n=b->len[p];
-            int first=p<TABLEAU&&n?n-1:0,fan=n>9?6:15;
-            border(d,s,x,y,45,43,OUTLINE);
-            for(int i=first;i<n;i++){
-                int card=b->card[p][i],face=card&UP,v=card&~UP,cy=y+(p<TABLEAU?0:i*fan);
-                fill(d,s,x,cy,45,43,face?0xfafafa:0x2764a5);
-                border(d,s,x,cy,45,43,0x777777);
-                if(face){u32 ink=(v/13==1||v/13==2)?0xc82e36:0x161616;text(d,s,x+4,cy+2,ranks[v%13],ink,1);text(d,s,x+27,cy+2,suits[v/13],ink,1);}
-            }
-            if(p==b->cur|| (g->picking&&p==g->pick))border(d,s,x,y,45,43+(p>=TABLEAU&&n?(n-1)*fan:0),p==b->cur?SELECT:0xffcc66);
-        }
-        footer(d,s,"WHEEL MOVE CENTER PICK DROP");
+        canvas_t canvas={d,s,a->theme.style==ARCADE_CLASSIC};
+        solitaire_paint(&canvas,g,arcade_theme_accent(&a->theme));
     }else{
         const struct snake*b=&g->state.snake;
         line_heading(d,s,"SNAKE");

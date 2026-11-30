@@ -15,9 +15,16 @@ ART_FILES = $(addprefix $(CARD)/,$(ART))
 
 all: dist/q2-arcade.zip
 
+build/solitaire_font.h: tools/solitaire_font.py assets/fonts/LiberationSans-Bold.ttf assets/fonts/texgyreheros-bold.otf
+	mkdir -p $(@D)
+	$(PYTHON) tools/solitaire_font.py > $@.tmp
+	mv $@.tmp $@
+
+build/q2/src/render.o: build/solitaire_font.h src/solitaire_canvas.inc src/solitaire_paint.inc
+
 build/q2/%.o: %.c src/app.h src/browse.h src/font.h core/arcade_core.h core/breakout_core.h core/mini_games.h core/game_framework.h core/original_games.h core/pool_core.h
 	mkdir -p $(@D)
-	$(Q2_CC) $(Q2_FLAGS) $(Q2_CFLAGS) -std=c11 -Isrc -Icore -c $< -o $@
+	$(Q2_CC) $(Q2_FLAGS) $(Q2_CFLAGS) -std=c11 -Isrc -Icore -Ibuild -c $< -o $@
 
 $(CARD)/q2-arcade: $(OBJECTS)
 	mkdir -p $(@D)
@@ -31,6 +38,14 @@ $(CARD)/LICENSE.txt: LICENSE
 	mkdir -p $(@D)
 	cp $< $@
 
+$(CARD)/%-FONT-LICENSE.txt: assets/fonts/%-FONT-LICENSE.txt
+	mkdir -p $(@D)
+	cp $< $@
+
+$(CARD)/LiberationSans-OFL.txt: assets/fonts/LiberationSans-OFL.txt
+	mkdir -p $(@D)
+	cp $< $@
+
 # Grouped target: generate the complete set once, including under parallel make.
 $(ART_FILES) &: tools/icons.py
 	$(PYTHON) tools/icons.py --output $(CARD)
@@ -40,16 +55,16 @@ $(CARD)/run: run
 	tr -d '\r' < $< > $@
 	chmod 755 $@
 
-dist/q2-arcade.zip: $(CARD)/run $(CARD)/q2-arcade $(CARD)/q2app $(CARD)/LICENSE.txt $(ART_FILES)
+dist/q2-arcade.zip: $(CARD)/run $(CARD)/q2-arcade $(CARD)/q2app $(CARD)/LICENSE.txt $(CARD)/LiberationSans-OFL.txt $(CARD)/GUST-FONT-LICENSE.txt $(ART_FILES)
 	cd dist && rm -f q2-arcade.zip && zip -q q2-arcade.zip $(patsubst dist/%,%,$^)
 
 build/app-test: tests/app_test.c src/app.c src/theme.c $(wildcard core/*.c) src/app.h src/theme.h
 	mkdir -p $(@D)
 	$(CC) $(CFLAGS) -std=c11 -Isrc -Icore -o $@ tests/app_test.c src/app.c src/theme.c core/arcade_core.c core/breakout_core.c core/mini_games.c core/game_framework.c core/original_games.c core/pool_core.c
 
-build/menu-theme-test: tests/menu_theme_test.c src/app.c src/render.c src/theme.c core/arcade_core.c core/breakout_core.c core/game_framework.c core/original_games.c core/pool_core.c core/original_games.h core/pool_core.h src/app.h src/theme.h
+build/menu-theme-test: build/solitaire_font.h src/solitaire_canvas.inc src/solitaire_paint.inc tests/menu_theme_test.c src/app.c src/render.c src/theme.c core/arcade_core.c core/breakout_core.c core/game_framework.c core/original_games.c core/pool_core.c core/original_games.h core/pool_core.h src/app.h src/theme.h
 	mkdir -p $(@D)
-	$(CC) $(CFLAGS) -std=c11 -Isrc -Icore -o $@ tests/menu_theme_test.c src/app.c src/render.c src/theme.c core/arcade_core.c core/breakout_core.c core/mini_games.c core/game_framework.c core/original_games.c core/pool_core.c
+	$(CC) $(CFLAGS) -std=c11 -Isrc -Icore -Ibuild -o $@ tests/menu_theme_test.c src/app.c src/render.c src/theme.c core/arcade_core.c core/breakout_core.c core/mini_games.c core/game_framework.c core/original_games.c core/pool_core.c
 
 build/theme-test: tests/theme_test.c src/theme.c src/theme.h
 	mkdir -p $(@D)

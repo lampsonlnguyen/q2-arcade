@@ -506,9 +506,11 @@ static int input(void *ctx,Q2GameInput e) {
         struct solitaire *s=&g->state.sol;
         static const unsigned char col[PILES]={0,1,3,4,5,6,0,1,2,3,4,5,6};
         if(d){int cur=s->cur;s->cur=(unsigned char)(wheel?wrap(cur+d,PILES):cur<TABLEAU?TABLEAU+col[cur]:cur<TABLEAU+2?cur-TABLEAU:cur-TABLEAU-1);return 1;}
-        if(e.action==Q2_GAME_TOUCH_UP&&e.x>=18&&e.x<361&&e.y>=58&&e.y<280){
+        if(e.action==Q2_GAME_TOUCH_UP&&e.x>=18&&e.x<361&&e.y>=6&&e.y<320){
             int c=(e.x-18)/49;
-            if(e.y>=116)s->cur=(unsigned char)(TABLEAU+c);
+            if((e.x-18)%49>=45)return 0;
+            if(e.y>=60)s->cur=(unsigned char)(TABLEAU+c);
+            else if(e.y>=52)return 0;
             else if(c!=2)s->cur=(unsigned char)(c<2?c:c-1);
             else return 0;
             e.action=Q2_GAME_CENTER;

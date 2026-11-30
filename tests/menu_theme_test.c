@@ -67,6 +67,16 @@ int main(void) {
     app_render(&app,frame,SCREEN_H);
     assert(pixel(145,52) != minimal);
     game_art();
+    assert(app_launch(&app,ARCADE_SOLITAIRE));
+    app.theme.style=ARCADE_CLASSIC;
+    app_render(&app,frame,SCREEN_H);
+    assert(pixel(187,54)==0x2b7437);
+    assert(count_color(0xffffff)>500);
+    assert(count_color(0xffd23c)>10);
+    assert(count_color(0x3f7fe0)>10);
+    app.theme.style=ARCADE_MINIMAL;
+    app_render(&app,frame,SCREEN_H);
+    assert(count_color(0x2b7437)==0);
     assert(app_launch(&app,ARCADE_POOL));
     app_render(&app,frame,SCREEN_H);
     assert(count_color(0x206a3d)>100);
