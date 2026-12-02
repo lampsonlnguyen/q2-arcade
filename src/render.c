@@ -457,7 +457,18 @@ static void solitaire(u32 *d, unsigned s, const ArcadeApp *a) {
         if(p==b->cur)
             border(d,s,x-1,y-1,SOL_W+2,SOL_H+2,g->picking ? 0xffffff : hand);
     }
-    centered(d,s,304,"WHEEL MOVE  CENTER PICK / DROP  RETURN MENU",0xe9f2ea,1);
+    const char *hint="WHEEL SELECT  RETURN MENU";
+    if(b->cur==STOCK && b->len[STOCK])
+        hint="TAP DECK OR PRESS CENTER TO DRAW";
+    else if(b->cur==STOCK && b->len[WASTE])
+        hint="TAP DECK OR PRESS CENTER TO RECYCLE";
+    else if(g->picking)
+        hint="TAP DESTINATION OR PRESS CENTER TO DROP";
+    else if(b->cur==WASTE && b->len[WASTE])
+        hint="TAP FACE-UP CARD OR PRESS CENTER TO PICK UP";
+    else if(b->cur!=STOCK && b->len[b->cur])
+        hint="TAP PILE OR PRESS CENTER TO PICK UP";
+    centered(d,s,304,hint,0xe9f2ea,1);
     if(a->solitaire_confirm){
         card_box(d,s,72,109,232,94,0x172b1b);
         centered(d,s,125,"NEW GAME?",0xffffff,2);
