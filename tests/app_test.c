@@ -164,15 +164,15 @@ static void test_solitaire_resume(void) {
     app_init(&a,42,0,0);
     assert(app_launch(&a,ARCADE_SOLITAIRE));
     assert(a.solitaire_dirty && sol_valid(&a.solitaire));
-    assert(app_input(&a,"t u 25 20"));
+    assert(app_input(&a,"t u 25 53"));
     assert(a.solitaire.len[STOCK]==23 && a.solitaire.len[WASTE]==1);
     assert(app_input(&a,"k u 171") && a.solitaire_confirm);
-    assert(!app_input(&a,"t u 25 20") && a.solitaire.len[STOCK]==23);
+    assert(!app_input(&a,"t u 25 53") && a.solitaire.len[STOCK]==23);
     assert(app_input(&a,"k u 170") && !a.solitaire_confirm);
     assert(app_launch(&a,ARCADE_SOLITAIRE) && a.original.state.sol.len[WASTE]==1);
     assert(app_input(&a,"k u 171") && app_input(&a,"k u 218"));
     assert(!a.solitaire_confirm && a.solitaire.len[STOCK]==24 && sol_valid(&a.solitaire));
-    assert(app_input(&a,"t u 25 65") && a.original.picking);
+    assert(app_input(&a,"t u 25 104") && a.original.picking);
     assert(app_input(&a,"k u 170") && !a.original.picking && a.view==VIEW_PLAY);
     assert(app_input(&a,"t u 185 305") && a.view==VIEW_PAUSE);
 }
