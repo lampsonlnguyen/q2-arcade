@@ -18,6 +18,8 @@ enum { VIEW_SELECT, VIEW_PLAY, VIEW_PAUSE, VIEW_OVER };
 typedef uint32_t u32;
 typedef struct {
     OriginalGame original;
+    struct solitaire solitaire;
+    int solitaire_dirty, solitaire_confirm;
     Q2GameRunner runner;
     Q2Pong pong;
     Q2Blocks blocks;

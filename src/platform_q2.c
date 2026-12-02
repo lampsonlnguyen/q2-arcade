@@ -25,6 +25,9 @@ enum { SYS_READ=4003,SYS_WRITE=4004,SYS_OPEN=4005,SYS_CLOSE=4006,
 #define INPUT_SOCKET "/tmp/q2-arcade.input.sock"
 #define SAVE_FILE "/mnt/mmc/.arcade/highscores"
 #define SAVE_TEMP "/mnt/mmc/.arcade/highscores.new"
+#define SOL_FILE "/mnt/mmc/.arcade/solitaire"
+#define SOL_TEMP "/mnt/mmc/.arcade/solitaire.new"
+#define SOL_FIRMWARE "/mnt/data/ringnav-solitaire"
 #define SAVE_MAGIC 0x51324143u
 static ArcadeApp app;
 
@@ -70,6 +73,27 @@ static void save(void) {
         app.dirty=0;return;
     }
     sc(SYS_UNLINK,(long)SAVE_TEMP,0,0,0,0,0);
+}
+static int load_solitaire(const char *path) {
+    int fd=(int)sc(SYS_OPEN,(long)path,O_CLOEXEC,0,0,0,0);
+    if(fd<0)return 0;
+    struct solitaire file;
+    long n=sc(SYS_READ,fd,(long)&file,sizeof file,0,0,0);
+    sc(SYS_CLOSE,fd,0,0,0,0,0);
+    if(n!=(long)sizeof file || !sol_valid(&file))return 0;
+    app.solitaire=file;
+    return 1;
+}
+static void save_solitaire(void) {
+    int fd=(int)sc(SYS_OPEN,(long)SOL_TEMP,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0644,0,0,0);
+    if(fd<0)return;
+    int good=sc(SYS_WRITE,fd,(long)&app.solitaire,sizeof app.solitaire,0,0,0)==(long)sizeof app.solitaire &&
+             sc(SYS_FSYNC,fd,0,0,0,0,0)==0;
+    if(sc(SYS_CLOSE,fd,0,0,0,0,0))good=0;
+    if(good && !sc(SYS_RENAME,(long)SOL_TEMP,(long)SOL_FILE,0,0,0,0))
+        app.solitaire_dirty=0;
+    else
+        sc(SYS_UNLINK,(long)SOL_TEMP,0,0,0,0,0);
 }
 static int bind_input(void) {
     struct { unsigned short family;char path[108]; }addr={1,INPUT_SOCKET};
@@ -155,6 +179,9 @@ int q2_main(int argc,char **argv) {
     }
     load();
     app_init(&app,now_ms(),saved.blocks,saved.breakout);
+    if((game==ARCADE_SOLITAIRE || game==ARCADE_MENU) &&
+       !load_solitaire(SOL_FILE) && load_solitaire(SOL_FIRMWARE))
+        app.solitaire_dirty=1;
     load_theme(pixels+front*stride,stride);
     app.music=arcade_music();
     if(!app.music)take_sound();
@@ -185,6 +212,7 @@ int q2_main(int argc,char **argv) {
                 }
             }
             if(app.dirty)save();
+            if(app.solitaire_dirty)save_solitaire();
             redraw=0;
         }
         animated=app_animated(&app);
@@ -202,6 +230,7 @@ int q2_main(int argc,char **argv) {
         }
     }
     if(app.dirty)save();
+    if(app.solitaire_dirty)save_solitaire();
     if(visible!=front){
         var[5]=front;
         sc(SYS_IOCTL,fb,FB_PAN,(long)var,0,0,0);

@@ -299,10 +299,40 @@ void bricks_step(struct bricks *v, int dpa) {
  * the waste, four foundations (any takes an Ace), seven tableau columns.
  * ponytail: no undo or score; a held run drops whatever part of it fits. */
 #define SOL_MAGIC 0x314c4f53u /* "SOL1" */
+const unsigned char sol_column[PILES] = {0, 1, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 6};
 
+/* Match the firmware's SOL1 save format. */
+static unsigned sol_checksum(const struct solitaire *s) {
+    const unsigned char *bytes = (const unsigned char *)s;
+    unsigned hash = 2166136261u;
+    for (unsigned i = 0; i < sizeof *s - sizeof s->sum; ++i)
+        hash = (hash ^ bytes[i]) * 16777619u;
+    return hash;
+}
 
+void sol_seal(struct solitaire *s) {
+    s->magic = SOL_MAGIC;
+    s->sum = sol_checksum(s);
+}
 
-
+int sol_valid(const struct solitaire *s) {
+    if (s->magic != SOL_MAGIC || s->sum != sol_checksum(s) || s->cur >= PILES)
+        return 0;
+    unsigned seen[2] = {0, 0};
+    int count = 0;
+    for (int p = 0; p < PILES; ++p) {
+        int limit = p >= FOUND && p < TABLEAU ? 13 : SOL_MAX;
+        if (s->len[p] > limit || (p == WASTE && s->len[p] + s->len[STOCK] > SOL_MAX))
+            return 0;
+        for (int i = 0; i < s->len[p]; ++i) {
+            unsigned card = s->card[p][i] & ~UP;
+            if (card >= 52 || (seen[card / 32] & (1u << (card % 32)))) return 0;
+            seen[card / 32] |= 1u << (card % 32);
+            ++count;
+        }
+    }
+    return count == 52;
+}
 
 void sol_new(struct solitaire *s) {
     unsigned char deck[52];
@@ -504,12 +534,13 @@ static int input(void *ctx,Q2GameInput e) {
         if(e.action==Q2_GAME_TOUCH_UP){b->pa=original_angle(e.y-174,e.x-187);if(b->state==AIM)place(b);return 1;}
     }else if(g->kind==ORIGINAL_SOLITAIRE){
         struct solitaire *s=&g->state.sol;
-        static const unsigned char col[PILES]={0,1,3,4,5,6,0,1,2,3,4,5,6};
-        if(d){int cur=s->cur;s->cur=(unsigned char)(wheel?wrap(cur+d,PILES):cur<TABLEAU?TABLEAU+col[cur]:cur<TABLEAU+2?cur-TABLEAU:cur-TABLEAU-1);return 1;}
-        if(e.action==Q2_GAME_TOUCH_UP&&e.x>=18&&e.x<361&&e.y>=58&&e.y<280){
-            int c=(e.x-18)/49;
-            if(e.y>=116)s->cur=(unsigned char)(TABLEAU+c);
-            else if(c!=2)s->cur=(unsigned char)(c<2?c:c-1);
+        if(d){int cur=s->cur;s->cur=(unsigned char)(wheel?wrap(cur+d,PILES):cur<TABLEAU?TABLEAU+sol_column[cur]:cur<TABLEAU+2?cur-TABLEAU:cur-TABLEAU-1);return 1;}
+        if(e.action==Q2_GAME_TOUCH_UP){
+            if(e.x<SOL_X || e.x>=SOL_X+7*SOL_PITCH ||
+               (e.x-SOL_X)%SOL_PITCH>=SOL_W) return 0;
+            int c=(e.x-SOL_X)/SOL_PITCH;
+            if(e.y>=SOL_TABLE_Y && e.y<SOL_BOTTOM)s->cur=(unsigned char)(TABLEAU+c);
+            else if(e.y>=SOL_Y && e.y<SOL_Y+SOL_H && c!=2)s->cur=(unsigned char)(c<2?c:c-1);
             else return 0;
             e.action=Q2_GAME_CENTER;
         }
@@ -522,7 +553,7 @@ static int input(void *ctx,Q2GameInput e) {
                 else if(s->len[cur])g->pick=cur;
             }else if(cur==STOCK)moved=sol_draw(s);
             else if(s->len[cur]){g->picking=1;g->pick=cur;}
-            if(moved)sol_finish(s);
+            if(moved){sol_finish(s);g->sol_changed=1;}
             g->ended=g->won=sol_won(s);return 1;
         }
     }else if(g->kind==ORIGINAL_SNAKE){
