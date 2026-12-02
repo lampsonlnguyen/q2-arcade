@@ -39,7 +39,25 @@ static void game_art(void) {
     app_render(&app,frame,SCREEN_H);
     assert(count_color(0x11161c)>100); /* uncovered cells */
 }
+static void solitaire_screen_margins(void) {
+    ArcadeApp app;
+    app_init(&app,42,0,0);
+    assert(app_launch(&app,ARCADE_SOLITAIRE));
+    struct solitaire *board=&app.original.state.sol;
+    /* A tall outer column tests the compressed fan, shadow and cursor as well. */
+    const int pile=PILES-1;
+    board->cur=pile;
+    board->len[pile]=19;
+    for(int i=0;i<19;i++)board->card[pile][i]=i<6 ? 0 : (unsigned char)(UP | (18-i));
+    app_render(&app,frame,SCREEN_H);
+    for(int y=0;y<SCREEN_H;y++)
+        for(int x=0;x<SCREEN_W;x++)
+            if(!q2_game_ui_safe_point(SCREEN_W,SCREEN_H,x,y))
+                assert(pixel((unsigned)x,(unsigned)y)==0x2b7437);
+}
+
 int main(void) {
+    solitaire_screen_margins();
     ArcadeApp app;
     app_init(&app, 42, 0, 0);
     /* Selected row, away from glyphs and borders. */

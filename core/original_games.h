@@ -15,8 +15,9 @@ enum { AIM, PLAY, OVER };
 #define UP 64
 #define SOL_MAX 24
 enum { STOCK, WASTE, FOUND, TABLEAU = FOUND + 4, PILES = TABLEAU + 7 };
-enum { SOL_X = 18, SOL_Y = 6, SOL_PITCH = 49, SOL_W = 45, SOL_H = 46,
-       SOL_TABLE_Y = SOL_Y + SOL_H + 8, SOL_BOTTOM = 290 };
+/* Leave the top and bottom 40-pixel corner bands clear of the outer piles. */
+enum { SOL_X = 18, SOL_Y = 42, SOL_PITCH = 49, SOL_W = 45, SOL_H = 46,
+       SOL_TABLE_Y = SOL_Y + SOL_H + 8, SOL_BOTTOM = 280 };
 extern const unsigned char sol_column[PILES];
 #define SN_N 20
 #define SN_CELLS (SN_N * SN_N)
