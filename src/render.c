@@ -389,6 +389,85 @@ static void minesweeper(u32*d,unsigned s,const ArcadeApp*a){
     footer(d,s,a->music?"WHEEL MOVE  TAP REVEAL  HOLD FLAG":"WHEEL MOVE  CENTER REVEAL  PLAY FLAG");
 }
 
+/* The four suit shapes, drawn at one or two framebuffer pixels per cell. */
+static void suit_pip(u32 *d, unsigned s, int x, int y, int suit, int scale, u32 ink) {
+    static const unsigned short rows[4][11] = {
+        {0x020,0x070,0x0f8,0x1fc,0x3fe,0x7ff,0x7ff,0x7ff,0x3ae,0x020,0x070},
+        {0x000,0x38e,0x7df,0x7ff,0x7ff,0x7ff,0x3fe,0x1fc,0x0f8,0x070,0x020},
+        {0x020,0x070,0x0f8,0x1fc,0x3fe,0x7ff,0x3fe,0x1fc,0x0f8,0x070,0x020},
+        {0x070,0x0f8,0x0f8,0x070,0x3ae,0x7ff,0x7ff,0x7ff,0x38e,0x020,0x070},
+    };
+    for(int j=0;j<11;j++)
+        for(int i=0;i<11;i++)
+            if(rows[suit][j] & (1u << i))fill(d,s,x+i*scale,y+j*scale,scale,scale,ink);
+}
+
+static void card_box(u32 *d, unsigned s, int x, int y, int w, int h, u32 color) {
+    fill(d,s,x+3,y,w-6,h,color);
+    fill(d,s,x+1,y+1,w-2,h-2,color);
+    fill(d,s,x,y+3,w,h-6,color);
+}
+
+static void sol_card(u32 *d, unsigned s, int x, int y, int card, int whole, int fan) {
+    static const char *const ranks[]={"A","2","3","4","5","6","7","8","9","10","J","Q","K"};
+    if(whole)card_box(d,s,x+1,y+2,SOL_W,SOL_H,0x20512a);
+    card_box(d,s,x,y,SOL_W,SOL_H,0x858585);
+    card_box(d,s,x+1,y+1,SOL_W-2,SOL_H-2,0xfffdf7);
+    if(!(card & UP)){
+        card_box(d,s,x+3,y+3,SOL_W-6,SOL_H-6,0x2252a8);
+        fill(d,s,x+6,y+4,SOL_W-12,2,0x5481cf);
+        if(whole)
+            for(int j=8;j<SOL_H-5;j+=4)
+                for(int i=6+(j&4)/2;i<SOL_W-5;i+=4)
+                    fill(d,s,x+i,y+j,2,1,0x7197db);
+        return;
+    }
+    int value=card & ~UP, suit=value/13;
+    u32 ink=suit==1 || suit==2 ? 0xd01818 : 0x101010;
+    int scale=fan>=17 ? 2 : 1;
+    text(d,s,x+5,y+2,ranks[value%13],ink,scale);
+    suit_pip(d,s,x+28,y+2,suit,1,ink);
+    if(whole)suit_pip(d,s,x+(SOL_W-22)/2,y+20,suit,2,ink);
+}
+
+static void solitaire(u32 *d, unsigned s, const ArcadeApp *a) {
+    const OriginalGame *g=&a->original;
+    const struct solitaire *b=&g->state.sol;
+    const u32 hand=0xffd23c;
+    fill(d,s,0,0,SCREEN_W,SCREEN_H,0x2b7437);
+    for(int p=0;p<PILES;p++){
+        int n=b->len[p], x=SOL_X+SOL_PITCH*sol_column[p];
+        int y=p<TABLEAU ? SOL_Y : SOL_TABLE_Y;
+        int i=p<TABLEAU && n ? n-1 : 0;
+        int down=0, fan=20, first=y;
+        if(p>=TABLEAU){
+            while(down<n && !(b->card[p][down]&UP))++down;
+            int room=SOL_BOTTOM-4-y-SOL_H-6*down;
+            if(n-down>1 && (n-down-1)*fan>room)fan=room/(n-down-1);
+            first=y+6*down;
+        }
+        if(!n)card_box(d,s,x,y,SOL_W,SOL_H,0x21582b);
+        for(;i<n;i++){
+            int card=b->card[p][i], whole=i==n-1;
+            sol_card(d,s,x,y,card,whole,whole?20:fan);
+            if(!whole)y+=card&UP ? fan : 6;
+        }
+        if(g->picking && p==g->pick)
+            border(d,s,x-2,first-2,SOL_W+4,y-first+SOL_H+4,hand);
+        if(p==b->cur)
+            border(d,s,x-1,y-1,SOL_W+2,SOL_H+2,g->picking ? 0xffffff : hand);
+    }
+    centered(d,s,304,"WHEEL MOVE  CENTER PICK / DROP  RETURN MENU",0xe9f2ea,1);
+    if(a->solitaire_confirm){
+        card_box(d,s,72,109,232,94,0x172b1b);
+        centered(d,s,125,"NEW GAME?",0xffffff,2);
+        fill(d,s,78,163,108,34,0x2b7437);
+        fill(d,s,190,163,108,34,0x3d4c3f);
+        text(d,s,98,176,"CENTER YES",0xffffff,1);
+        text(d,s,210,176,"RETURN NO",0xffffff,1);
+    }
+}
+
 static void originals(u32*d,unsigned s,const ArcadeApp*a){
     const OriginalGame*g=&a->original;
     if(g->kind==ORIGINAL_SUDOKU){
@@ -418,24 +497,7 @@ static void originals(u32*d,unsigned s,const ArcadeApp*a){
         disc(d,s,187+b->x/65536,174+b->y/65536,4,WHITE);
         if(b->state==AIM)centered(d,s,168,"CENTER LAUNCH",WHITE,1);
     }else if(g->kind==ORIGINAL_SOLITAIRE){
-        const struct solitaire*b=&g->state.sol;
-        static const unsigned char col[PILES]={0,1,3,4,5,6,0,1,2,3,4,5,6};
-        static const char *const ranks[]={"A","2","3","4","5","6","7","8","9","10","J","Q","K"};
-        static const char *const suits[]={"S","H","D","C"};
-        line_heading(d,s,"SOLITAIRE");
-        for(int p=0;p<PILES;p++){
-            int x=18+49*col[p],y=p<TABLEAU?58:116,n=b->len[p];
-            int first=p<TABLEAU&&n?n-1:0,fan=n>9?6:15;
-            border(d,s,x,y,45,43,OUTLINE);
-            for(int i=first;i<n;i++){
-                int card=b->card[p][i],face=card&UP,v=card&~UP,cy=y+(p<TABLEAU?0:i*fan);
-                fill(d,s,x,cy,45,43,face?0xfafafa:0x2764a5);
-                border(d,s,x,cy,45,43,0x777777);
-                if(face){u32 ink=(v/13==1||v/13==2)?0xc82e36:0x161616;text(d,s,x+4,cy+2,ranks[v%13],ink,1);text(d,s,x+27,cy+2,suits[v/13],ink,1);}
-            }
-            if(p==b->cur|| (g->picking&&p==g->pick))border(d,s,x,y,45,43+(p>=TABLEAU&&n?(n-1)*fan:0),p==b->cur?SELECT:0xffcc66);
-        }
-        footer(d,s,"WHEEL MOVE CENTER PICK DROP");
+        solitaire(d,s,a);
     }else{
         const struct snake*b=&g->state.snake;
         line_heading(d,s,"SNAKE");
