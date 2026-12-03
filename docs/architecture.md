@@ -21,49 +21,39 @@ This repository **does not** merge or remove firmware changes on the original `n
 
 Existing portable game modules retain their original state layout and algorithms. The new rules module uses fixed-size arrays, deterministic pseudo-randomness, integer-only updates and no dynamic allocation. Card input is received via the Q2 input datagram protocol. The `q2app` manifest declares `audio=2`: Q2 Pod's `addon_game_input()` reserves the physical Left, Right, and Play/Pause keys for music until a game writes `game` to `/tmp/q2-arcade.audio`, which `src/platform_q2.c` does at start unless `.arcade/music` exists (Music in Games, the menu's switch row). Taking the sound pauses the music until the game ends; Arcade itself does not currently produce sound. Blocks wheel rotation uses a quarter-turn threshold (approximately 50 raw units) and caps each wheel packet at one rotation. The framebuffer is the same rotated 375×320 display exposed to other Q2 card programs.
 
-## Q2 Pod theme-aware game selection
+## Q2 Pod's look
 
-`src/theme.c/.h` reads the device's existing `[IPOD]` preferences
-from `/mnt/data/config.ini` (read-only). The settings match the
-[upstream theme XML](https://github.com/DiamondBond/q2-pod/tree/main/assets/themes)
-and `patch/theme_engine.c`:
+`src/theme.c/.h` is the one reader of Q2 Pod's look, taken once at launch:
 
-- `THEME=0`: Minimal, using `MINIMAL_ACCENT` and a framed selection card
-- `THEME=1`: Classic, using `CLASSIC_LIGHT_ACCENT` and a gloss selection band
-- `THEME=2`: Modern, using `ACCENT` and a flat selection bar
+- `/mnt/data/config.ini`, `[IPOD]`: `THEME` (0 Minimal, 1 Classic, 2 Modern, 3 Classic Modern), `LIGHT`
+  (0 off, 1 on, 2 Auto) and the theme's accent (`MINIMAL_ACCENT`, `CLASSIC_LIGHT_ACCENT` for both Classic
+  themes, `ACCENT` for Modern). The stored accent is a row of `ACCENTS` in q2-pod's `patch/offsets.inc`; one
+  the theme doesn't offer reads as its default.
+- `/mnt/data/q2pod-theme`, the card theme: its accent and page color, under Minimal and Modern only. A file
+  that isn't whole is refused whole.
+- `Q2_POPUP`, which Q2 Pod hands every run of a game: the pop-up's colors. They also say which half Auto is
+  in: Auto goes by the local time, and the app has no time zones. Without the variable the pop-up takes the
+  theme's own colors, and Auto is dark.
 
-The numeric accent palette follows upstream `patch/offsets.inc`. The
-separate Q2 card process cannot invoke AWTK theme widgets; `src/render.c`
-therefore paints compact native-framebuffer versions of the selection
-style, retaining the existing input hitboxes and using the shared
-rounded-display text safe area.
-
-The selected theme is loaded on app launch, not continuously. `LIGHT=1`
-uses a bright menu surface for Minimal/Modern; `LIGHT=2` (Auto) samples the already-rendered firmware
-screen at launch to infer its current light/dark appearance. Gameplay surfaces do not change with the theme.
+`src/render.c` paints with those colors: a title bar of the firmware's height, the page, the chosen row and
+the pop-up, all flat (Classic's bar and band are one color each, with no gradient). `app_popup()` in
+`src/app.c` is the pop-up's place, for the painter and for touch. Text is `src/font.h`, the firmware's two
+bold faces at the firmware's sizes, made by `tools/font.py`.
 
 ## Shared rounded-screen safe area
 
 The Q2 display is physically rounded, even though the framebuffer is 375×320.
-All **HUD elements, captions, labels, and interactive UI text** should pass
-through `q2_game_ui_safe_point(width, height, x, y)` from
-`core/game_framework.h` before rendering. The shared `src/render.c` text
-primitive now clips individual glyph pixels to that safe region, so new games
-using it inherit the policy automatically.
-
-The region excludes a narrow band at the very top and bottom, uses a
-conservative horizontal margin across the middle, and reserves wider
-horizontal corner margins within the upper/lower eighth of the display.
-The layout is proportional to screen size rather than hardcoded to Blocks.
+Titles, captions and pop-ups are laid out inside the glass, whose corners have
+a radius of 80 px: text is never cut to fit. The title bar is centred, the line
+of captions under it starts 27 px in, and nothing is drawn in the bottom
+corners. `q2_game_ui_safe_point(width, height, x, y)` in `core/game_framework.h`
+is the stricter region that cards and other touch targets keep to: it excludes
+a narrow band at the very top and bottom, a margin down each side, and wider
+corners within the upper and lower eighth of the display.
 
 **Do not clip game physics or the full framebuffer to the text-safe area.**
 Backgrounds, borders and the playfield can still occupy the available screen.
-Keep game-important UI text and touch targets inside the shared inset, rather
-than placing labels in the four corners. For a new text renderer, call the
-framework helper rather than duplicating its constants.
-
-Blocks' Score/score value has moved right; the bottom instruction line is
-also inset from the lower-left rounded corner.
+Keep game-important text and touch targets inside the glass.
 
 ### Adding another arcade game
 
