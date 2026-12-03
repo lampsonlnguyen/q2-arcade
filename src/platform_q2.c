@@ -104,32 +104,24 @@ static int bind_input(void) {
     sc(SYS_CLOSE,fd,0,0,0,0,0);
     return -1;
 }
-static void load_theme(const u32 *pixels, unsigned stride) {
-    static char config[16384];
-    int fd=(int)sc(SYS_OPEN,(long)"/mnt/data/config.ini",O_CLOEXEC,0,0,0,0);
+static unsigned read_file(const char *path,char *out,unsigned size) {
+    int fd=(int)sc(SYS_OPEN,(long)path,O_CLOEXEC,0,0,0,0);
     unsigned used=0;
-    if(fd>=0) {
-        while(used<sizeof config-1) {
-            long n=sc(SYS_READ,fd,(long)(config+used),sizeof config-1-used,0,0,0);
-            if(n==-4)continue;
-            if(n<=0)break;
-            used+=(unsigned)n;
-        }
-        sc(SYS_CLOSE,fd,0,0,0,0,0);
+    if(fd<0)return 0;
+    while(used<size) {
+        long n=sc(SYS_READ,fd,(long)(out+used),size-used,0,0,0);
+        if(n==-4)continue;
+        if(n<=0)break;
+        used+=(unsigned)n;
     }
-    config[used]=0;
-    /* Auto light mode: inherit the already-rendered firmware screen's light
-     * half, avoiding a second timezone/clock implementation in a card app. */
-    int bright=0,total=0;
-    for(int x=40;x<SCREEN_W-40;x+=40)
-        for(int y=60;y<SCREEN_H-30;y+=35) {
-            u32 c=pixels[x*stride+SCREEN_H-1-y];
-            unsigned l=((c>>16)&255)*299+((c>>8)&255)*587+(c&255)*114;
-            bright+=l>128000; ++total;
-        }
-    app_theme(config,bright>total/2);
-    arcade_theme_parse(&app.theme,config,used);
-    if (app.theme.light==2) app.theme.light=bright>total/2 ? 1 : 0;
+    sc(SYS_CLOSE,fd,0,0,0,0,0);
+    return used;
+}
+static void load_theme(char **env) {
+    static char config[16384],card[16385]; /* a card theme's 16 KB and one more, to see one too long */
+    unsigned n=read_file("/mnt/data/config.ini",config,sizeof config);
+    unsigned m=read_file("/mnt/data/q2pod-theme",card,sizeof card);
+    arcade_theme_read(&app.theme,config,n,card,m,arcade_env(env,"Q2_POPUP"));
 }
 /* q2app's audio=2: the game asks for the sound, and with it the side buttons, unless Music in
  * Games is on; the firmware gives the music back when the game ends. */
@@ -182,7 +174,7 @@ int q2_main(int argc,char **argv) {
     if((game==ARCADE_SOLITAIRE || game==ARCADE_MENU) &&
        !load_solitaire(SOL_FILE) && load_solitaire(SOL_FIRMWARE))
         app.solitaire_dirty=1;
-    load_theme(pixels+front*stride,stride);
+    load_theme(env);
     app.music=arcade_music();
     if(!app.music)take_sound();
     if(game!=ARCADE_MENU)app_launch(&app,game);

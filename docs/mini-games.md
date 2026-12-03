@@ -38,7 +38,7 @@ pixel primitives in `src/render.c`:
 - Battleship: teal patterned ocean, a ship silhouette, visible shot splashes,
   red/orange hit markers, and steel ship segments revealed when sunk or at game
   end. The game displays hits, remaining torpedoes, and sink notifications.
-- Minesweeper: a 9x9 grid of raised cells on a dark board with a gold cursor,
+- Minesweeper: a 9x9 grid, its uncovered cells the page's color, with a gold cursor,
   classic coloured neighbour counts, red flags, and spiked mines revealed on
   loss (the mine hit is highlighted red); the HUD shows mines remaining and
   elapsed time.

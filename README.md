@@ -29,7 +29,7 @@ The native Q2 Pod launcher contains nine games. Turn the wheel to scroll and pre
 | --- | --- | --- |
 | Sudoku | Wheel selects cells/digits, Centre edits/confirms | Solve the puzzle |
 | Bricks | Wheel turns paddle, Centre launches | Clear circular brick rings |
-| Solitaire | Wheel selects piles, Centre draws/picks/drops | Build foundations |
+| Solitaire | Wheel selects piles, Centre draws/picks/drops, Play asks for a new game | Build foundations |
 | Snake | Left/Right turns | Eat food and avoid collisions |
 | Pong | Wheel or Left/Right moves paddle | Outscore the CPU |
 | Tetris | Wheel rotates, Left/Right moves, Play soft-drops, Centre hard-drops | Clear rows |
@@ -58,19 +58,16 @@ High scores for Tetris and Breakout are saved to `.arcade/highscores` on the SD 
 
 ## Matching the Q2 Pod display theme
 
-The **Arcade game-selection screen** reads the active theme from Q2 Pod's
-`/mnt/data/config.ini` at launch. The same numeric Theme IDs and per-theme
-Accent settings from [DiamondBond's theme sources](https://github.com/DiamondBond/q2-pod/tree/main/assets/themes)
-are used:
+The game list is Q2 Pod's own page. The games' pages follow the same look, read
+when a game starts (`src/theme.c`):
 
-- **Minimal:** themed background and accent-colored selection rows.
-- **Modern:** accent-colored selection bars and flat list layout.
-- **Classic:** light iPod-inspired layout with a glossy accent selection band.
+- **Theme:** Minimal, Classic, Modern or Classic Modern: the page, the title bar,
+  the face and the pop-ups (Paused, Game Over, New Game?).
+- **Accent:** the theme's own, for the chosen row and the pieces you play.
+- **Light Mode:** off, on, or Auto, which is the half Q2 Pod is in.
+- **Card theme:** its accent and page color, under Minimal and Modern.
 
-`LIGHT=1` enables a light surface for Minimal/Modern; `LIGHT=2` (Auto)
-uses the light/dark appearance of the firmware screen at Arcade launch. The theme is captured when Arcade
-starts; reopen the app after changing Q2 Pod's theme. Gameplay graphics
-remain independent from the theme.
+The boards keep their own colors. Open the game again after changing the look.
 
 ## Build from source
 
@@ -90,6 +87,7 @@ The distributable file is **`dist/q2-arcade.zip`**. There is no requirement for 
 - `core/mini_games.c/.h` — Battleship and Minesweeper rules.
 - `core/game_framework.c/.h` — shared lifecycle, input, update callback infrastructure.
 - `src/app.c/.h` — arcade launcher and input/update adapters.
+- `src/theme.c/.h` — Q2 Pod's look: the theme, accent, Light Mode, card theme and pop-up colors.
 - `src/render.c` — lightweight frame drawing without AWTK dependencies.
 - `src/platform_q2.c` — MIPS Linux framebuffer, input datagram socket, timekeeping and SD-card persistence.
 - `tests/` — portable rules, framework and application-input regression tests.
@@ -100,13 +98,7 @@ For migration notes, implementation boundaries and contributor guidance, see [do
 
 ## Credits and license
 
-Portable games and framework were developed for the `new-builtin-games` branch of Q2 Pod. Q2 card startup, input and frame-buffer integration follow the approach used in [DiamondBond's Q2 Fidget/Buddy](https://github.com/DiamondBond/q2-fidget), [Q2 2048](https://github.com/lampsonlnguyen/q2-2048) and [Q2 Dino Runner](https://github.com/lampsonlnguyen/q2-dino-runner). Original source remains GPL-3.0-or-later; see [LICENSE](LICENSE). No stock firmware or proprietary game binaries are distributed.
-
-### Appearance
-
-Arcade reads `/mnt/data/config.ini` when opened and follows Q2 Pod’s Minimal, Modern, or Classic theme, its saved accent, and Light Mode. Auto Light Mode inherits the visible firmware screen’s light/dark appearance at launch; reopen Arcade after a theme change or a day/night transition. Classic uses a glossy selection gradient. Game pieces keep distinct colors for readability. Bottom hints use compact 3×5 lettering centered inside the rounded screen.
-
-Menu rows are compact (35-pixel spacing) to leave room for additional entries. Interface text uses smooth glyphs close to the original size, with centered headings and safe screen margins.
+Portable games and framework were developed for the `new-builtin-games` branch of Q2 Pod. Q2 card startup, input and frame-buffer integration follow the approach used in [DiamondBond's Q2 Fidget/Buddy](https://github.com/DiamondBond/q2-fidget), [Q2 2048](https://github.com/lampsonlnguyen/q2-2048) and [Q2 Dino Runner](https://github.com/lampsonlnguyen/q2-dino-runner). Text is drawn in Liberation Sans (SIL OFL 1.1) and, under Classic, TeX Gyre Heros Bold (GUST Font License), as bitmaps made by `tools/font.py`. Original source remains GPL-3.0-or-later; see [LICENSE](LICENSE). No stock firmware or proprietary game binaries are distributed.
 
 ## Automatic builds and releases
 

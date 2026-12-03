@@ -519,8 +519,8 @@ static int input(void *ctx,Q2GameInput e) {
     if(g->kind==ORIGINAL_SUDOKU){
         struct sudoku *s=&g->state.sud;
         if(d){if(g->picking)g->pick=wrap(g->pick+d,10);else s->cur=(unsigned char)wrap(s->cur+(wheel?d:9*d),81);return 1;}
-        if(e.action==Q2_GAME_TOUCH_UP&&e.x>=79&&e.x<295&&e.y>=58&&e.y<274){
-            s->cur=(unsigned char)(((e.y-58)/24)*9+(e.x-79)/24);g->picking=0;return 1;
+        if(e.action==Q2_GAME_TOUCH_UP&&e.x>=SUD_X&&e.x<SUD_X+9*SUD_CELL&&e.y>=SUD_Y&&e.y<SUD_Y+9*SUD_CELL){
+            s->cur=(unsigned char)(((e.y-SUD_Y)/SUD_CELL)*9+(e.x-SUD_X)/SUD_CELL);g->picking=0;return 1;
         }
         if(e.action==Q2_GAME_CENTER){
             if(g->picking){sud_set(s,s->cur,g->pick);g->picking=0;g->ended=g->won=sud_done(s);}

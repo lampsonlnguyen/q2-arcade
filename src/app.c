@@ -13,13 +13,31 @@ enum { DRAG_PX = 20, HOLD_MS = 400 };
 static unsigned next_seed(ArcadeApp *a) { return a->seed = a->seed * 1664525u + 1013904223u; }
 void app_init(ArcadeApp *a, unsigned seed, unsigned best_blocks, unsigned best_breakout) {
     *a = (ArcadeApp){0};
-    arcade_theme_defaults(&a->theme);
+    arcade_theme_read(&a->theme, 0, 0, 0, 0, 0);
     a->seed = seed ? seed : 42u;
     a->best_blocks = best_blocks;
     a->best_breakout = best_breakout;
 }
-int app_menu_first(int selection) {
-    return selection>=MENU_VISIBLE?selection-MENU_VISIBLE+1:0;
+int app_menu_visible(const ArcadeApp *a) {
+    return arcade_classic(&a->theme)?8:6; /* a ninth of Classic's would sit under the glass */
+}
+int app_menu_first(const ArcadeApp *a) {
+    int over=a->selection-app_menu_visible(a)+1;
+    return over>0?over:0;
+}
+AppPopup app_popup(const ArcadeApp *a) {
+    AppPopup p = {a->view==VIEW_PAUSE?4:a->view==VIEW_OVER||a->solitaire_confirm?2:0,0,0,0};
+    int classic=a->theme.popup.style==ARCADE_CLASSIC;
+    int head=POP_ROW+(classic?1:6);
+    p.h=head+p.rows*POP_ROW+(classic?0:8);
+    p.y=(SCREEN_H-p.h)/2;
+    p.top=p.y+head;
+    return p;
+}
+static int popup_row(const ArcadeApp *a,int x,int y) {
+    AppPopup p=app_popup(a);
+    if(x<POP_X||x>=POP_X+POP_W||y<p.top||y>=p.top+p.rows*POP_ROW)return -1;
+    return (y-p.top)/POP_ROW;
 }
 static int original_game(const ArcadeApp *a){return a->game>=ARCADE_SUDOKU&&a->game<=ARCADE_SNAKE;}
 static int original_event(ArcadeApp *a,Q2GameAction action,int value,int x,int y){
@@ -96,7 +114,10 @@ static void finish(ArcadeApp *a) {
     }
 }
 static int select_option(ArcadeApp *a) {
-    if (a->view == VIEW_SELECT) {
+    if (a->solitaire_confirm) {
+        a->solitaire_confirm = 0;
+        if (a->option == 1) start(a, ARCADE_SOLITAIRE, 1);
+    } else if (a->view == VIEW_SELECT) {
         start(a, ARCADE_SUDOKU + a->selection, 0);
     } else if (a->view == VIEW_PAUSE) {
         if (a->option == 0) { a->view = VIEW_PLAY; if(original_game(a)||a->game==ARCADE_POOL)q2_game_resume(&a->runner); }
@@ -128,12 +149,11 @@ static int shift_option(ArcadeApp *a, int direction) {
     return 1;
 }
 static int wheel(ArcadeApp *a, int movement) {
-    if(a->solitaire_confirm)return 0;
     if (movement > 1000) movement = 1000;
     if (movement < -1000) movement = -1000;
     if (!movement) return 0;
     if(a->view==VIEW_PLAY&&a->game==ARCADE_POOL)return pool_event(a,Q2_GAME_WHEEL,movement,0,0);
-    if(a->view==VIEW_PLAY&&original_game(a))return original_event(a,Q2_GAME_WHEEL,movement,0,0);
+    if(a->view==VIEW_PLAY&&original_game(a)&&!a->solitaire_confirm)return original_event(a,Q2_GAME_WHEEL,movement,0,0);
     int pct=a->theme.wheel_percent;
     /* Q2 games receive unscaled raw travel. Match the firmware's sixteenth-unit
      * tick threshold (28 units at 50%), retaining fractional packet travel. */
@@ -179,14 +199,16 @@ static int wheel(ArcadeApp *a, int movement) {
 }
 static int key(ArcadeApp *a, int button) {
     if(a->solitaire_confirm){
-        if(button==KEY_CENTER)start(a,ARCADE_SOLITAIRE,1);
-        else if(button==KEY_RETURN)a->solitaire_confirm=0;
-        else return 0;
+        if(button==KEY_CENTER)return select_option(a);
+        if(button==KEY_LEFT||button==KEY_PREV)return shift_option(a,-1);
+        if(button==KEY_RIGHT||button==KEY_NEXT)return shift_option(a,1);
+        if(button!=KEY_RETURN)return 0;
+        a->solitaire_confirm=0;
         return 1;
     }
     if(a->game==ARCADE_SOLITAIRE && button==KEY_PLAY){
         if(a->view==VIEW_OVER)start(a,ARCADE_SOLITAIRE,1);
-        else if(a->view==VIEW_PLAY)a->solitaire_confirm=1;
+        else if(a->view==VIEW_PLAY){a->solitaire_confirm=1;a->option=0;a->wheel_remainder=0;}
         else return 0;
         return 1;
     }
@@ -316,24 +338,21 @@ int app_input(ArcadeApp *a, const char *message) {
     if (message[0] == 't' && message[2] == 'u') {
         int y = number(&p);
         if (x < 0 || x >= SCREEN_W || y < 0 || y >= SCREEN_H) return 0;
-        if (a->view == VIEW_SELECT && y >= MENU_TOP && y < MENU_TOP + MENU_VISIBLE * MENU_PITCH) {
-            int first=app_menu_first(a->selection);
-            a->selection = first + (y - MENU_TOP) / MENU_PITCH;
+        if (a->view == VIEW_SELECT) {
+            int top=arcade_bar_h(&a->theme),row=(y-top)/arcade_row_h(&a->theme);
+            if(y<top||row>=app_menu_visible(a))return 0;
+            a->selection=app_menu_first(a)+row;
             if(a->selection>=ARCADE_GAME_COUNT-ARCADE_SUDOKU){a->selection=ARCADE_GAME_COUNT-ARCADE_SUDOKU-1;return 0;}
             return select_option(a);
         }
-        if (a->view != VIEW_PLAY && y >= 105 && y < 284) {
-            int count = a->view == VIEW_PAUSE ? 4 : 2;
-            int index = (y - 105) / (count == 4 ? 43 : 75);
-            if (index >= 0 && index < count) { a->option = index; return select_option(a); }
+        if (app_popup(a).rows) {
+            int row=popup_row(a,x,y);
+            if(row<0)return 0;
+            a->option=row;
+            return select_option(a);
         }
         if (a->view == VIEW_PLAY) {
             if(a->game==ARCADE_SOLITAIRE){
-                if(a->solitaire_confirm){
-                    if(y>=163 && y<197 && x>=78 && x<298)
-                        return key(a,x<188?KEY_CENTER:KEY_RETURN);
-                    return 0;
-                }
                 if(y>=SOL_BOTTOM)return key(a,KEY_RETURN);
                 return original_event(a,Q2_GAME_TOUCH_UP,0,x,y);
             }
