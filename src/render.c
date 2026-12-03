@@ -5,68 +5,11 @@
 #include "app.h"
 #include "font.h"
 
-/* Q2 Pod assets/themes and patch/offsets.inc supply the theme IDs and accents.
- * Read saved settings once at launch; keep the game-piece colors distinct. */
-static u32 BG=0, PANEL=0x191919, OUTLINE=0x444444,
-           WHITE=0xeeeeec, DIM=0x949294, CYAN=0xeeeeec,
-           SELECT=0xeeeeec, GOLD=0xeeeeec, BLACK=0, selected_text=0x161616;
-static int config_number(const char *config, const char *key, int fallback, int limit) {
-    int ipod=0;
-    while (*config) {
-        const char *end=config;
-        while (*end && *end!='\n') ++end;
-        const char *p=config;
-        while (p<end && (*p==' ' || *p=='\t')) ++p;
-        if (p<end && *p=='[') {
-            const char section[]="[IPOD]";
-            int i=0;
-            while (p+i<end && section[i] && p[i]==section[i]) ++i;
-            ipod=i==6;
-        } else if (ipod) {
-            int i=0;
-            while (p+i<end && key[i] && p[i]==key[i]) ++i;
-            if (!key[i]) {
-                p+=i;
-                while (p<end && (*p==' ' || *p=='\t')) ++p;
-                if (p<end && *p++=='=') {
-                    while (p<end && (*p==' ' || *p=='\t')) ++p;
-                    unsigned value=0; int digits=0;
-                    while (p<end && *p>='0' && *p<='9') {
-                        value=value*10+(unsigned)(*p++-'0');
-                        if (value>=(unsigned)limit) return fallback;
-                        digits=1;
-                    }
-                    if (digits && (p==end || *p=='\r' || *p==' ' || *p=='\t' || *p==';' || *p=='#'))
-                        return (int)value;
-                }
-            }
-        }
-        config=*end?end+1:end;
-    }
-    return fallback;
-}
-void app_theme(const char *config, int screen_light) {
-    static const u32 accents[]={0x424242,0xe8123f,0x13838d,0x8c732c,
-        0x2a6ad8,0xc45400,0x903868,0x424242,0x647f34};
-    int theme=config_number(config,"THEME",0,3);
-    const char *key=theme==0?"MINIMAL_ACCENT":theme==1?"CLASSIC_LIGHT_ACCENT":"ACCENT";
-    int accent=config_number(config,key,0,9);
-    if (theme==1) {
-        /* Classic Blue precedes Graphite; Classic has no Ivory. */
-        accent=accent==0?4:accent==8?8:accent-1;
-    } else if (theme==2 && accent==7) accent=0;
-    int mode=config_number(config,"LIGHT",0,3);
-    int light=mode==1 || (mode==2 && screen_light);
-    BG=light?(theme==1?0xffffff:0xf4f4f4):0;
-    BLACK=BG; PANEL=light?0xe7e7e7:0x191919;
-    OUTLINE=light?0xb0b0b0:0x444444;
-    WHITE=light?(theme==1?0:0x161616):0xeeeeec;
-    DIM=light?0x606060:0x949294;
-    CYAN=GOLD=SELECT=accents[accent]; selected_text=0xffffff;
-    if (theme==0 && (accent==0 || accent==7)) {
-        SELECT=light?0x161616:0xeeeeec;
-        CYAN=GOLD=WHITE; selected_text=BG;
-    }
+/* The look (theme.h), taken at each frame; the game-piece colors are the games' own. */
+static u32 BG, PANEL, OUTLINE, WHITE, DIM, CYAN, SELECT, GOLD, BLACK, selected_text;
+static void use_look(const ArcadeTheme *t) {
+    BG=BLACK=t->page; PANEL=t->rest; OUTLINE=t->line; WHITE=t->ink; DIM=t->quiet;
+    CYAN=GOLD=t->lit; SELECT=t->pick; selected_text=t->pick_ink;
 }
 static const u32 palette[] = {
     0, 0x32cbe6, 0xe8cd47, 0xaf80e7, 0x4bc785,
@@ -180,10 +123,8 @@ static u32 blend(u32 a, u32 b, unsigned n, unsigned total) {
 static void menu(u32*d,unsigned stride,int selection,const ArcadeTheme *theme) {
     static const char*const names[]={"SUDOKU","BRICKS","SOLITAIRE","SNAKE","PONG","TETRIS","BREAKOUT",
         "BATTLESHIP","MINESWEEPER","8-BALL POOL"};
-    int classic=theme->style==ARCADE_CLASSIC, light=classic||theme->light==1;
-    u32 paper=light?0xfafafa:0x101010, ink=light?0x171717:0xeeeeec;
-    u32 accent=arcade_theme_accent(theme), rule=light?0xd4d4d4:0x353535;
-    u32 header=light?0xe6e6e6:0x222222;
+    int classic=arcade_classic(theme);
+    u32 paper=theme->page, ink=theme->ink, accent=theme->pick, rule=theme->line, header=theme->bar;
     fill(d,stride,0,0,SCREEN_W,SCREEN_H,paper);
     for(int y=0;y<40;y++)fill(d,stride,0,y,SCREEN_W,1,classic?blend(0xffffff,0xbfc3c8,(unsigned)y,39):header);
     centered(d,stride,12,"ARCADE",ink,3);
@@ -191,8 +132,7 @@ static void menu(u32*d,unsigned stride,int selection,const ArcadeTheme *theme) {
     int first=app_menu_first(selection),count=ARCADE_GAME_COUNT-ARCADE_SUDOKU;
     for(int row=0;row<MENU_VISIBLE&&first+row<count;row++){
         int i=first+row,y=MENU_TOP+row*MENU_PITCH,sel=i==selection;
-        u32 chosen=accent,fg=0xffffff;
-        if(theme->style==ARCADE_MINIMAL&&(theme->accent==0||theme->accent==7)){chosen=ink;fg=paper;}
+        u32 chosen=accent,fg=theme->pick_ink;
         if(sel){
             for(int j=0;j<MENU_ROW_H;j++)
                 fill(d,stride,17,y+j,341,1,classic?blend(blend(chosen,0xffffff,25,100),blend(chosen,0,15,100),(unsigned)j,MENU_ROW_H-1):chosen);
@@ -371,7 +311,7 @@ static void minesweeper(u32*d,unsigned s,const ArcadeApp*a){
         int show_flag=g->flagged[row][col]||(g->finished&&g->won&&mine);
         int hit=g->finished&&!g->won&&mine&&g->cursor==row*MINI_MS_COLS+col;
         if(g->revealed[row][col]&&!show_mine){
-            fill(d,s,x,y,MS_CELL,MS_CELL,BG?0xdcdcdc:0x11161c);
+            fill(d,s,x,y,MS_CELL,MS_CELL,a->theme.light?0xdcdcdc:0x11161c);
             int n=g->adj[row][col];
             if(n){
                 char digit[2]={(char)('0'+n),0};
@@ -591,6 +531,7 @@ static void pool_render(u32*d,unsigned s,const ArcadeApp*a){
 }
 
 void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
+    use_look(&a->theme);
     fill(d,s,0,0,SCREEN_W,SCREEN_H,BG);
     if(a->view==VIEW_SELECT){menu(d,s,a->selection,&a->theme);return;}
     if(a->game>=ARCADE_SUDOKU&&a->game<=ARCADE_SNAKE)originals(d,s,a);

@@ -93,7 +93,7 @@ static void test_handheld(void) {
 static void test_wheel_sensitivity(void){
     ArcadeApp a;app_init(&a,1,0,0);
     const char config[]="[Q2POD]\nWHEELSENSITIVITY=10\n";
-    arcade_theme_parse(&a.theme,config,sizeof config-1);
+    arcade_theme_read(&a.theme,config,sizeof config-1,0,0,0);
     for(int i=0;i<139;i++)assert(!app_input(&a,"w -1"));
     assert(app_input(&a,"w -1")&&a.selection==1);
     app_init(&a,1,0,0);a.theme.wheel_percent=100;

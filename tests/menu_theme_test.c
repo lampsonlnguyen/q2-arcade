@@ -31,7 +31,7 @@ static void game_art(void) {
     app.game=ARCADE_MINES;
     mini_init(&app.mini,MINI_MINES,12);
     app_render(&app,frame,SCREEN_H);
-    assert(count_color(0x191919)>10000); /* unrevealed cells */
+    assert(count_color(app.theme.rest)>10000); /* unrevealed cells */
     app.mini.flagged[0][0]=1;
     app_render(&app,frame,SCREEN_H);
     assert(count_color(0xe83d42)>25); /* flag */
@@ -55,35 +55,25 @@ static void solitaire_screen_margins(void) {
             if(!q2_game_ui_safe_point(SCREEN_W,SCREEN_H,x,y))
                 assert(pixel((unsigned)x,(unsigned)y)==0x2b7437);
 }
+static uint32_t row_colour(ArcadeApp *app, const char *config) {
+    unsigned n = 0;
+    while (config[n]) ++n;
+    arcade_theme_read(&app->theme, config, n, 0, 0, 0);
+    app_render(app,frame,SCREEN_H);
+    return pixel(145, 52);
+}
 
 int main(void) {
     solitaire_screen_margins();
     ArcadeApp app;
     app_init(&app, 42, 0, 0);
     /* Selected row, away from glyphs and borders. */
-    app.theme.style = ARCADE_MINIMAL;
-    app.theme.accent = 0;
-    app_render(&app,frame,SCREEN_H);
-    uint32_t minimal = pixel(145, 52);
-    uint32_t menu_bg = pixel(185, 298);
-    app.theme.style = ARCADE_MODERN;
-    app.theme.accent = 4;
-    app_render(&app,frame,SCREEN_H);
-    uint32_t modern = pixel(145, 52);
-    assert(modern == arcade_theme_accent(&app.theme));
-    assert(minimal != modern);
-    app.theme.style = ARCADE_CLASSIC;
-    app.theme.accent = 9;
-    app_render(&app,frame,SCREEN_H);
-    uint32_t classic = pixel(145, 52);
-    assert(classic != minimal && classic != modern);
-    assert(pixel(185,298) != menu_bg);
-    /* A light-mode Minimal selection still respects the active accent. */
-    app.theme.style=ARCADE_MINIMAL;
-    app.theme.light=1;
-    app.theme.accent=1;
-    app_render(&app,frame,SCREEN_H);
-    assert(pixel(145,52) != minimal);
+    uint32_t minimal = row_colour(&app, "[IPOD]\n");
+    assert(minimal == 0x424242);
+    assert(row_colour(&app, "[IPOD]\nTHEME=2\nACCENT=4\n") == 0x2a6ad8);
+    assert(row_colour(&app, "[IPOD]\nLIGHT=1\nMINIMAL_ACCENT=1\n") == 0xe8123f);
+    uint32_t classic = row_colour(&app, "[IPOD]\nTHEME=3\n");
+    assert(classic != minimal && classic == row_colour(&app, "[IPOD]\nTHEME=1\n"));
     game_art();
     assert(app_launch(&app,ARCADE_POOL));
     app_render(&app,frame,SCREEN_H);
