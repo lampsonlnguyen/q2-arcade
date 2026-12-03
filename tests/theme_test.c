@@ -25,7 +25,7 @@ static ArcadeTheme stored(int theme, int light, const char *key, int accent) {
 
 static void accents(void) {
     static const unsigned tops[] = { 0x424242, 0xe8123f, 0x13838d, 0x8c732c, 0x2a6ad8, 0xc45400,
-                                     0x903868, 0xeeeeec, 0x647f34, 0x0081de, 0xffbbdd };
+                                     0x903868, 0xeeeeec, 0x647f34, 0x007dde, 0xffbbdd };
     static const char *const keys[] = { "MINIMAL_ACCENT", "CLASSIC_LIGHT_ACCENT", "ACCENT", "CLASSIC_LIGHT_ACCENT" };
     for (int theme = 0; theme < 4; ++theme)
         for (int v = 0; v < 13; ++v) {
@@ -38,7 +38,7 @@ static void accents(void) {
         }
     /* a theme reads its own key alone; with none, its default */
     ArcadeTheme t = parse("[IPOD]\nTHEME=3\nACCENT=2\nMINIMAL_ACCENT=1\n");
-    assert(t.accent == 9 && t.pick == 0x0081de && t.lit == 0x0081de);
+    assert(t.accent == 9 && t.pick == 0x007dde && t.lit == 0x007dde);
     assert(parse("[IPOD]\nTHEME=2\nMINIMAL_ACCENT=1\n").accent == 0);
     /* a grey accent turns with the half under Minimal and Modern, and stays under Classic */
     t = stored(0, 1, "MINIMAL_ACCENT", 0);
@@ -110,7 +110,7 @@ static void popups(void) {
     ArcadeTheme t = look("[IPOD]\nTHEME=2\n", 0, light_popup);
     assert(t.popup.style == ARCADE_MODERN && t.popup.box == 0xdcdcdc && t.popup.frame == 0xc2c2c2);
     assert(t.popup.title == 0x161616 && t.popup.text == 0x606060 && t.popup.pick == 0x2a6ad8 && t.popup.pick_text == 0xffffff);
-    t = look(0, 0, "classic ffffff 5a595a 000000 000000 0081de ffffff fcfcfc f9f9f9"); /* the gradients aren't read */
+    t = look(0, 0, "classic ffffff 5a595a 000000 000000 007dde ffffff fcfcfc f9f9f9"); /* the gradients aren't read */
     assert(t.popup.style == ARCADE_CLASSIC && t.popup.frame == 0x5a595a && t.popup.pick_text == 0xffffff);
     t = look(0, 0, "minimal 000000 4a4a4a ffffff 8c8c8c ffffff ffffff");
     assert(t.popup.style == ARCADE_MINIMAL && t.popup.text == 0x8c8c8c);

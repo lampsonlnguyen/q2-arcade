@@ -69,8 +69,8 @@ static void themes(void) {
         {"[IPOD]\nLIGHT=1\n",                              0xf4f4f4,0xf4f4f4,0xbbbbbb,0xf4f4f4},
         {"[IPOD]\nTHEME=2\nACCENT=4\n",                    0x000000,0x000000,0x2a6ad8,0x2a6ad8},
         {"[IPOD]\nTHEME=2\nACCENT=10\nLIGHT=1\n",          0xdedede,0xf4f4f4,0xffbbdd,0xffbbdd},
-        {"[IPOD]\nTHEME=1\n",                              0x1c1c1c,0x000000,0x0081de,0x0081de},
-        {"[IPOD]\nTHEME=3\nLIGHT=1\n",                     0xcecbce,0xffffff,0x0081de,0x0081de},
+        {"[IPOD]\nTHEME=1\n",                              0x1c1c1c,0x000000,0x007dde,0x007dde},
+        {"[IPOD]\nTHEME=3\nLIGHT=1\n",                     0xcecbce,0xffffff,0x007dde,0x007dde},
         {"[IPOD]\nTHEME=3\nCLASSIC_LIGHT_ACCENT=1\n",      0x1c1c1c,0x000000,0xe8123f,0xe8123f}};
     for(unsigned i=0;i<sizeof looks/sizeof *looks;i++){
         ArcadeApp app;

@@ -161,10 +161,10 @@ static unsigned flip(const ArcadeTheme *t, unsigned c) {
 
 void arcade_theme_read(ArcadeTheme *t, const char *config, unsigned size, const char *card,
                        unsigned card_size, const char *popup) {
-    /* ACCENTS' tops, by the stored value; Ivory's is Minimal's card, Classic Blue's the middle of
+    /* ACCENTS' tops, by the stored value; Ivory's is Minimal's card, Classic Blue's a stop of
      * its band. Classic has no Ivory, Modern neither Ivory nor Classic Blue. */
     static const unsigned tops[] = { 0x424242, 0xe8123f, 0x13838d, 0x8c732c, 0x2a6ad8, 0xc45400,
-                                     0x903868, 0xeeeeec, 0x647f34, 0x0081de, 0xffbbdd };
+                                     0x903868, 0xeeeeec, 0x647f34, 0x007dde, 0xffbbdd };
     static const unsigned offered[ARCADE_THEMES] = { 0x5ff, 0x77f, 0x57f, 0x77f };
     struct settings s = { -1, -1, -1, -1, -1, 50 };
     ArcadePopup given = { 0, 0, 0, 0, 0, 0, 0 };
