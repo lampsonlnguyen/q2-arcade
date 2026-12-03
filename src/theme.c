@@ -197,7 +197,9 @@ void arcade_theme_read(ArcadeTheme *t, const char *config, unsigned size, const 
     int grey = !classic && neutral(top); /* turns with the half, and its ink too */
     t->pick = grey ? flip(t, top) : top;
     t->pick_ink = bright_tone(top) ? grey ? flip(t, 0x171717) : 0x171717 : grey ? t->ink : 0xffffff;
-    t->lit = neutral(top) ? t->ink : top;
+    /* the ink too for an accent about as bright as the board (Pink on a light one) */
+    int apart = luma(top) - luma(t->rest);
+    t->lit = neutral(top) || (apart < 40 && apart > -40) ? t->ink : top;
 
     /* patch/games.c popup_env's colours, for a run without it */
     t->popup = popped ? given

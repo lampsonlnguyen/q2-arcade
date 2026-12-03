@@ -45,6 +45,11 @@ static void accents(void) {
     assert(t.pick == 0xbbbbbb && t.pick_ink == 0x161616 && t.lit == 0x161616);
     t = stored(0, 1, "MINIMAL_ACCENT", 7);
     assert(t.pick == 0x252527 && t.pick_ink == 0xe0e0e0);
+    /* the pieces you play stand out from the board: an accent about as bright gives way to the ink */
+    t = stored(2, 1, "ACCENT", 10);
+    assert(t.pick == 0xffbbdd && t.lit == 0x161616);
+    assert(stored(2, 0, "ACCENT", 10).lit == 0xffbbdd && stored(2, 1, "ACCENT", 6).lit == 0x903868);
+    assert(look("[IPOD]\n", "q2theme 1\naccent #101040\nend\n", 0).lit == 0xffffff);
     t = stored(1, 1, "CLASSIC_LIGHT_ACCENT", 0);
     assert(t.pick == 0x424242 && t.pick_ink == 0xffffff);
 }
