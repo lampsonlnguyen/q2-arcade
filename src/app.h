@@ -10,7 +10,8 @@
 #include "original_games.h"
 #include "pool_core.h"
 enum { SCREEN_W = 375, SCREEN_H = 320 };
-enum { MENU_TOP = 42, MENU_PITCH = 35, MENU_ROW_H = 35, MENU_VISIBLE = 7 };
+/* Q2 Pod's pop-up: a title, then rows of POP_ROW */
+enum { POP_W = 281, POP_X = (SCREEN_W - POP_W) / 2, POP_ROW = 32 };
 enum { MS_CELL = 25, MS_BOARD_X = 75, MS_BOARD_Y = 64 };
 enum { ARCADE_MENU, ARCADE_SUDOKU, ARCADE_BRICKS, ARCADE_SOLITAIRE, ARCADE_SNAKE, ARCADE_PONG, ARCADE_BLOCKS, ARCADE_BREAKOUT,
        ARCADE_BATTLE, ARCADE_MINES, ARCADE_POOL, ARCADE_GAME_COUNT };
@@ -35,7 +36,11 @@ typedef struct {
     unsigned now, touch_at;       /* now: set by the platform before app_input */
 } ArcadeApp;
 int app_launch(ArcadeApp *app,int game);
-int app_menu_first(int selection);
+int app_menu_visible(const ArcadeApp *app);
+int app_menu_first(const ArcadeApp *app);
+/* The open pop-up's box and its first row's y: the pause menu, game over or New Game?; no rows, none. */
+typedef struct { int rows, y, h, top; } AppPopup;
+AppPopup app_popup(const ArcadeApp *app);
 void app_init(ArcadeApp *app, unsigned seed, unsigned best_blocks, unsigned best_breakout);
 int app_input(ArcadeApp *app, const char *message);
 int app_tick(ArcadeApp *app, unsigned elapsed_ms);

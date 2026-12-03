@@ -164,7 +164,7 @@ int pool_input(Q2Pool *p,Q2GameInput e){
     if(e.action==Q2_GAME_PLAY){if(p->ball_in_hand)return pool_place(p,100,160);p->power=p->power>=100?25:p->power+15;return 1;}
     if(e.action==Q2_GAME_TOUCH_UP){
         if(p->ball_in_hand)return pool_place(p,e.x,e.y);
-        if(e.y>=280){p->power=clamp((e.x-60)*100/155,15,100);return 1;}
+        if(e.y>=280){p->power=clamp((e.x-POOL_POWER_X)*100/POOL_POWER_W,15,100);return 1;}
         p->angle=original_angle(e.y-p->balls[0].y/S,e.x-p->balls[0].x/S)&1023;return 1;
     }
     if(p->ball_in_hand)return 0;

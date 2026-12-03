@@ -19,6 +19,7 @@ enum { STOCK, WASTE, FOUND, TABLEAU = FOUND + 4, PILES = TABLEAU + 7 };
 enum { SOL_X = 18, SOL_Y = 42, SOL_PITCH = 49, SOL_W = 45, SOL_H = 46,
        SOL_TABLE_Y = SOL_Y + SOL_H + 8, SOL_BOTTOM = 280 };
 extern const unsigned char sol_column[PILES];
+enum { SUD_X = 79, SUD_Y = 67, SUD_CELL = 24 };
 #define SN_N 20
 #define SN_CELLS (SN_N * SN_N)
 struct sudoku {

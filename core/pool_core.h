@@ -3,6 +3,7 @@
 #define Q2_POOL_CORE_H
 #include "game_framework.h"
 enum {POOL_SCALE=256,POOL_LEFT=35,POOL_RIGHT=340,POOL_TOP=66,POOL_BOTTOM=254,POOL_RADIUS=6};
+enum {POOL_POWER_X=76,POOL_POWER_W=139}; /* the power bar, which a tap sets */
 typedef struct {int x,y,vx,vy,live;} PoolBall;
 typedef struct {
     PoolBall balls[16];

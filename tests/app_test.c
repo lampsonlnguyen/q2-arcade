@@ -170,15 +170,52 @@ static void test_solitaire_resume(void) {
     assert(!app_input(&a,"t u 25 53") && a.solitaire.len[STOCK]==23);
     assert(app_input(&a,"k u 170") && !a.solitaire_confirm);
     assert(app_launch(&a,ARCADE_SOLITAIRE) && a.original.state.sol.len[WASTE]==1);
-    assert(app_input(&a,"k u 171") && app_input(&a,"k u 218"));
+    /* New Game? opens on Cancel */
+    assert(app_input(&a,"k u 171") && a.option==0 && app_input(&a,"k u 218"));
+    assert(!a.solitaire_confirm && a.solitaire.len[STOCK]==23);
+    assert(app_input(&a,"k u 171") && app_input(&a,"w -28") && a.option==1 && app_input(&a,"k u 218"));
     assert(!a.solitaire_confirm && a.solitaire.len[STOCK]==24 && sol_valid(&a.solitaire));
     assert(app_input(&a,"t u 25 104") && a.original.picking);
     assert(app_input(&a,"k u 170") && !a.original.picking && a.view==VIEW_PLAY);
     assert(app_input(&a,"t u 185 305") && a.view==VIEW_PAUSE);
 }
+/* A tap chooses the pop-up's row under it, in every pop-up and theme; one off the rows does nothing. */
+static void test_popup_touch(void) {
+    for(int theme=0;theme<4;theme++) {
+        char config[40],tap[24];
+        int n=snprintf(config,sizeof config,"[IPOD]\nTHEME=%d\n",theme);
+        ArcadeApp a;
+        app_init(&a,42,0,0);
+        arcade_theme_read(&a.theme,config,(unsigned)n,0,0,0);
+        assert(app_launch(&a,ARCADE_SOLITAIRE) && !app_popup(&a).rows);
+        assert(app_input(&a,"k u 170"));
+        AppPopup p=app_popup(&a);
+        assert(p.rows==4 && p.y>0 && p.y+p.h<SCREEN_H && p.top+4*POP_ROW<=p.y+p.h);
+        snprintf(tap,sizeof tap,"t u 187 %d",p.y+POP_ROW/2); /* the title */
+        assert(!app_input(&a,tap) && a.view==VIEW_PAUSE);
+        snprintf(tap,sizeof tap,"t u %d %d",POP_X-1,p.top+1);
+        assert(!app_input(&a,tap) && a.view==VIEW_PAUSE);
+        snprintf(tap,sizeof tap,"t u 187 %d",p.top+POP_ROW-1); /* Resume */
+        assert(app_input(&a,tap) && a.view==VIEW_PLAY);
+        assert(app_input(&a,"t u 25 53") && a.solitaire.len[WASTE]==1);
+        assert(app_input(&a,"k u 171"));
+        p=app_popup(&a);
+        assert(p.rows==2);
+        snprintf(tap,sizeof tap,"t u 187 %d",p.top); /* Cancel */
+        assert(app_input(&a,tap) && a.view==VIEW_PLAY && !a.solitaire_confirm && a.solitaire.len[WASTE]==1);
+        assert(app_input(&a,"k u 171"));
+        snprintf(tap,sizeof tap,"t u 187 %d",p.top+POP_ROW); /* New Game */
+        assert(app_input(&a,tap) && !a.solitaire_confirm && a.solitaire.len[WASTE]==0);
+        assert(app_input(&a,"k u 170"));
+        p=app_popup(&a);
+        snprintf(tap,sizeof tap,"t u 187 %d",p.top+4*POP_ROW-1); /* Exit */
+        assert(app_input(&a,tap) && a.quit);
+    }
+}
 
 int main(void) {
     test_solitaire_resume();
+    test_popup_touch();
     test_music();
     test_originals();
     ArcadeApp pool;app_init(&pool,42,0,0);

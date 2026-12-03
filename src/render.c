@@ -1,16 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Q2 framebuffer renderer: logical 375x320 landscape, portrait stride.
- * Simple integer rectangles/5x7 font; no image/font assets or system UI.
+ * Simple integer rectangles and Q2 Pod's faces (font.h); no image assets or system UI.
  */
 #include "app.h"
 #include "font.h"
 
-/* The look (theme.h), taken at each frame; the game-piece colors are the games' own. */
-static u32 BG, PANEL, OUTLINE, WHITE, DIM, CYAN, SELECT, GOLD, BLACK, selected_text;
-static void use_look(const ArcadeTheme *t) {
-    BG=BLACK=t->page; PANEL=t->rest; OUTLINE=t->line; WHITE=t->ink; DIM=t->quiet;
-    CYAN=GOLD=t->lit; SELECT=t->pick; selected_text=t->pick_ink;
-}
+static const ArcadeTheme *T; /* the look, for the frame app_render draws */
 static const u32 palette[] = {
     0, 0x32cbe6, 0xe8cd47, 0xaf80e7, 0x4bc785,
     0xe86666, 0x578bdf, 0xf39b40
@@ -32,177 +27,179 @@ static void border(u32 *d, unsigned s, int x, int y, int w, int h, u32 c) {
     fill(d,s,x,y,w,1,c); fill(d,s,x,y+h-1,w,1,c);
     fill(d,s,x,y,1,h,c); fill(d,s,x+w-1,y,1,h,c);
 }
-/* HUD and labels use the shared framework's safe-area geometry. This is
- * intentionally only for UI/text: background and gameplay drawing remain
- * full-frame so a rounded corner never changes gameplay coordinates. */
-static int text_width(const char *str,int scale) {
-    const unsigned char *adv=scale==1?f12_adv:f18_adv;
+/* One pixel of color over what is there, alpha 0 to 255. */
+static void dab(u32 *d, unsigned s, int x, int y, u32 color, unsigned alpha) {
+    u32 under=d[x*s+SCREEN_H-1-y],out=0;
+    for(int c=0;c<24;c+=8)
+        out|=(((under>>c)&255)*(255-alpha)+((color>>c)&255)*alpha)/255<<c;
+    d[x*s+SCREEN_H-1-y]=0xff000000u|out;
+}
+/* The theme's face, as Q2 Pod's: Classic's own, bold under the others. Titles and rows are ROW. */
+enum { CAPTION, ROW };
+enum { LEFT, MID, RIGHT };
+static const struct face *face_of(int size) {
+    static const struct face *const faces[2][2]={{&bold14,&bold18},{&heros14,&heros19}};
+    return faces[arcade_classic(T)][size];
+}
+/* track: the space after each letter, 2 for Minimal's capitals */
+static int face_width(const struct face *f,const char *str,int track) {
     int width=0;
-    for(;*str;++str){unsigned c=(unsigned char)*str; if(c>='a'&&c<='z')c-=32;
-        width+=adv[c>=32&&c<=90?c-32:0];}
-    return width;
+    for(;*str;++str)width+=f->adv[*str>=32&&*str<=126?*str-32:0]+track;
+    return width-track;
 }
-static void text(u32 *d,unsigned s,int x,int y,const char *str,u32 color,int scale) {
-    const unsigned char *adv=scale==1?f12_adv:f18_adv;
-    const unsigned short *off=scale==1?f12_off:f18_off;
-    const unsigned char *px=scale==1?f12_px:f18_px;
-    int height=scale==1?12:17;
+/* str with its capitals centred on the h rows from y, from x, centred on it or ending at it. It is
+ * laid out inside the glass; a pixel off the frame is dropped. */
+static void face_text(u32 *d,unsigned s,const struct face *f,int x,int y,int h,const char *str,u32 color,int align,int track) {
+    x-=face_width(f,str,track)*align/2;
+    y+=(h-f->cap)/2-f->cap_top;
     for(;*str;++str) {
-        unsigned c=(unsigned char)*str;
-        if(c>='a'&&c<='z')c-=32;
-        unsigned i=c>=32&&c<=90?c-32:0;
-        int width=adv[i];
-        for(int row=0;row<height;++row)for(int col=0;col<width;++col) {
-            int xx=x+col,yy=y+row;
-            unsigned alpha=px[off[i]+row*width+col];
-            if(!alpha||!q2_game_ui_safe_point(SCREEN_W,SCREEN_H,xx,yy))continue;
-            u32 bg=d[xx*s+SCREEN_H-1-yy];
-            unsigned r=(((bg>>16)&255)*(255-alpha)+((color>>16)&255)*alpha)/255;
-            unsigned g=(((bg>>8)&255)*(255-alpha)+((color>>8)&255)*alpha)/255;
-            unsigned b=((bg&255)*(255-alpha)+(color&255)*alpha)/255;
-            fill(d,s,xx,yy,1,1,(r<<16)|(g<<8)|b);
+        int c=*str>=32&&*str<=126?*str-32:0,width=f->adv[c];
+        const unsigned char *px=f->px+f->off[c];
+        for(int row=0;row<f->rows;++row)
+            for(int col=0;col<width;++col) {
+                unsigned alpha=px[row*((width+1)/2)+col/2]>>(col&1?0:4)&15;
+                if(alpha&&x+col>=0&&x+col<SCREEN_W&&y+row>=0&&y+row<SCREEN_H)
+                    dab(d,s,x+col,y+row,color,alpha*17);
+            }
+        x+=width+track;
+    }
+}
+static void text(u32 *d,unsigned s,int x,int y,int h,const char *str,u32 color,int size,int align) {
+    face_text(d,s,face_of(size),x,y,h,str,color,align,0);
+}
+static const char *digits(unsigned value) {
+    static char out[12];
+    char *p=out+sizeof out-1;
+    do { *--p=(char)('0'+value%10); value/=10; } while(value);
+    return p;
+}
+/* A caption and its number in the line under the bar, from x or ending at it. */
+static void score(u32 *d,unsigned s,int x,const char *name,unsigned value,int align) {
+    const char *n=digits(value);
+    if(align==RIGHT)x-=face_width(face_of(CAPTION),name,0)+5+face_width(face_of(CAPTION),n,0);
+    text(d,s,x,36,20,name,T->quiet,CAPTION,LEFT);
+    text(d,s,x+face_width(face_of(CAPTION),name,0)+5,36,20,n,T->ink,CAPTION,LEFT);
+}
+static void caption_over(u32 *d,unsigned s,int x,int y,const char *name,const char *value) {
+    text(d,s,x,y,16,name,T->quiet,CAPTION,MID);
+    text(d,s,x,y+18,20,value,T->ink,ROW,MID);
+}
+static void bar(u32 *d,unsigned s,const char *title) {
+    int h=arcade_bar_h(T);
+    fill(d,s,0,0,SCREEN_W,h,T->bar);
+    if(T->bar_line!=T->bar)fill(d,s,0,h-1,SCREEN_W,1,T->bar_line);
+    text(d,s,SCREEN_W/2,0,h,title,T->ink,arcade_classic(T)?CAPTION:ROW,MID);
+}
+static int root(int v) {
+    int r=0;
+    while((r+1)*(r+1)<=v)++r;
+    return r;
+}
+static void round_box(u32 *d,unsigned s,int x,int y,int w,int h,int radius,u32 color) {
+    for(int i=0;i<h;++i) {
+        int k=i<radius?radius-i:i>=h-radius?i-(h-radius)+1:0; /* rows into a corner */
+        int in=k?radius*16-root(radius*radius*256-(k*16-8)*(k*16-8)):0; /* sixteenths cut off */
+        fill(d,s,x+(in+15)/16,y+i,w-2*((in+15)/16),1,color);
+        if(in%16) {
+            dab(d,s,x+in/16,y+i,color,(unsigned)(16-in%16)*15);
+            dab(d,s,x+w-1-in/16,y+i,color,(unsigned)(16-in%16)*15);
         }
-        x+=width;
     }
 }
-static void centered(u32 *d,unsigned s,int y,const char *str,u32 c,int scale) {
-    text(d,s,(SCREEN_W-text_width(str,scale))/2,y,str,c,scale);
-}
-static void number(u32 *d, unsigned s, int x, int y, unsigned value, u32 c, int scale) {
-    char out[12]; int n=0;
-    do { out[n++] = (char)('0'+value%10); value/=10; } while(value && n<10);
-    for (int i=0; i<n/2; ++i) { char t=out[i]; out[i]=out[n-i-1]; out[n-i-1]=t; }
-    out[n]=0; text(d,s,x,y,out,c,scale);
-}
-static void line_heading(u32*d,unsigned s,const char*name) {
-    fill(d,s,0,0,SCREEN_W,47,BG);
-    centered(d,s,10,name,WHITE,3);
-    fill(d,s,20,47,335,1,OUTLINE);
-}
-static void options(u32*d,unsigned s,const char*heading,const char*const*names,int count,int selected) {
-    fill(d,s,57,75,261,229,BLACK);
-    border(d,s,57,75,261,229,OUTLINE);
-    centered(d,s,89,heading,WHITE,3);
-    int spacing=count==4?43:count==3?57:72;
-    for(int i=0;i<count;++i){
-        int y=123+i*spacing;
-        fill(d,s,77,y,221,spacing-8,i==selected?SELECT:PANEL);
-        text(d,s,91,y+8,names[i],i==selected?selected_text:DIM,3);
+/* Q2 Pod's pop-up (its Games' popup()) in the colours it hands a run, flat under Classic too. */
+static void popup(u32 *d,unsigned s,const ArcadeApp *a,const char *title,const char *const *names) {
+    const ArcadePopup *look=&T->popup;
+    AppPopup p=app_popup(a);
+    int classic=look->style==ARCADE_CLASSIC,modern=look->style==ARCADE_MODERN;
+    int track=look->style==ARCADE_MINIMAL?2:0,radius=look->style==ARCADE_MINIMAL?6:12;
+    for(int x=0;x<SCREEN_W;++x)
+        for(int y=0;y<SCREEN_H;++y)dab(d,s,x,y,0,128);
+    round_box(d,s,POP_X-1,p.y-1,POP_W+2,p.h+2,radius+1,look->frame);
+    round_box(d,s,POP_X,p.y,POP_W,p.h,radius,look->box);
+    if(classic) { /* the title's strip, as the bar */
+        round_box(d,s,POP_X,p.y,POP_W,2*radius,radius,T->bar);
+        fill(d,s,POP_X,p.y+radius,POP_W,POP_ROW-radius,T->bar);
+        fill(d,s,POP_X,p.y+POP_ROW,POP_W,1,look->frame);
+    }
+    for(int i=-1;i<p.rows;++i) {
+        char caps[24];
+        const char *str=i<0?title:names[i];
+        int n=0,y=i<0?p.y+(classic?0:4):p.top+i*POP_ROW,on=i==a->option;
+        for(;str[n]&&n<23;++n)caps[n]=track&&str[n]>='a'&&str[n]<='z'?(char)(str[n]-32):str[n];
+        caps[n]=0;
+        if(i<0) {
+            face_text(d,s,face_of(modern?ROW:CAPTION),SCREEN_W/2,y,POP_ROW,caps,look->title,MID,track);
+            continue;
+        }
+        if(on&&classic) {
+            int last=i==p.rows-1;
+            fill(d,s,POP_X,y,POP_W,last?POP_ROW-radius:POP_ROW,look->pick);
+            if(last)round_box(d,s,POP_X,y+POP_ROW-2*radius,POP_W,2*radius,radius,look->pick);
+        } else if(on&&modern) round_box(d,s,POP_X+10,y+1,POP_W-20,POP_ROW-2,6,look->pick);
+        else if(on) round_box(d,s,POP_X+76,y+(POP_ROW-6)/2,6,6,3,look->pick);
+        face_text(d,s,face_of(track?CAPTION:ROW),modern?SCREEN_W/2:POP_X+(classic?16:92),y,POP_ROW,caps,
+                  on?look->pick_text:look->text,modern?MID:LEFT,track);
     }
 }
-/* Compact 3x5 capitals keep bottom hints clear of the rounded glass. */
-static void footer(u32 *d,unsigned s,const char *str) {
-    static const unsigned char font[26][5]={
-        {2,5,7,5,5},{6,5,6,5,6},{3,4,4,4,3},{6,5,5,5,6},
-        {7,4,6,4,7},{7,4,6,4,4},{3,4,5,5,3},{5,5,7,5,5},
-        {7,2,2,2,7},{1,1,1,5,2},{5,5,6,5,5},{4,4,4,4,7},
-        {5,7,7,5,5},{5,7,7,7,5},{2,5,5,5,2},{6,5,6,4,4},
-        {2,5,5,3,1},{6,5,6,5,5},{3,4,2,1,6},{7,2,2,2,2},
-        {5,5,5,5,7},{5,5,5,5,2},{5,5,7,7,5},{5,5,2,5,5},
-        {5,5,2,2,2},{7,1,2,4,7}};
-    int n=0; while(str[n]) ++n;
-    int x=(SCREEN_W-(n*4-1))/2;
-    for (;*str;++str,x+=4) {
-        if (*str<'A' || *str>'Z') continue;
-        for (int y=0;y<5;++y)
-            for (int col=0;col<3;++col)
-                if (font[*str-'A'][y]&(4>>col)) fill(d,s,x+col,293+y,1,1,DIM);
+/* The in-app list, the firmware's own page when it starts Arcade: its rows, and its chosen row. */
+static void menu(u32*d,unsigned s,const ArcadeApp *a) {
+    static const char*const names[]={"Sudoku","Bricks","Solitaire","Snake","Pong","Tetris","Breakout",
+        "Battleship","Minesweeper","8-Ball Pool"};
+    int first=app_menu_first(a),h=arcade_row_h(T);
+    bar(d,s,"Arcade");
+    for(int row=0;row<app_menu_visible(a)&&first+row<ARCADE_GAME_COUNT-ARCADE_SUDOKU;row++){
+        int y=arcade_bar_h(T)+row*h,on=first+row==a->selection;
+        if(on&&T->style==ARCADE_MINIMAL)round_box(d,s,6,y,SCREEN_W-12,h,h/2,T->pick);
+        else if(on)fill(d,s,0,y,SCREEN_W,h,T->pick);
+        text(d,s,arcade_classic(T)?20:38,y,h,names[first+row],on?T->pick_ink:T->ink,ROW,LEFT);
     }
-}
-/* Q2 Pod's style conventions: Minimal = accent-framed card;
- * Modern = flat accent selection bar; Classic = light iPod with gloss band.
- * These are native framebuffer approximations, not AWTK theme widgets.
- * Positions intentionally match Arcade's existing wheel/touch hitboxes. */
-static u32 blend(u32 a, u32 b, unsigned n, unsigned total) {
-    if (n > total) n = total;
-    unsigned r = (((a >> 16) & 255u) * (total - n) + ((b >> 16) & 255u) * n) / total;
-    unsigned g = (((a >> 8) & 255u) * (total - n) + ((b >> 8) & 255u) * n) / total;
-    unsigned bl = ((a & 255u) * (total - n) + (b & 255u) * n) / total;
-    return r << 16 | g << 8 | bl;
-}
-static void menu(u32*d,unsigned stride,int selection,const ArcadeTheme *theme) {
-    static const char*const names[]={"SUDOKU","BRICKS","SOLITAIRE","SNAKE","PONG","TETRIS","BREAKOUT",
-        "BATTLESHIP","MINESWEEPER","8-BALL POOL"};
-    int classic=arcade_classic(theme);
-    u32 paper=theme->page, ink=theme->ink, accent=theme->pick, rule=theme->line, header=theme->bar;
-    fill(d,stride,0,0,SCREEN_W,SCREEN_H,paper);
-    for(int y=0;y<40;y++)fill(d,stride,0,y,SCREEN_W,1,classic?blend(0xffffff,0xbfc3c8,(unsigned)y,39):header);
-    centered(d,stride,12,"ARCADE",ink,3);
-    fill(d,stride,0,40,SCREEN_W,1,rule);
-    int first=app_menu_first(selection),count=ARCADE_GAME_COUNT-ARCADE_SUDOKU;
-    for(int row=0;row<MENU_VISIBLE&&first+row<count;row++){
-        int i=first+row,y=MENU_TOP+row*MENU_PITCH,sel=i==selection;
-        u32 chosen=accent,fg=theme->pick_ink;
-        if(sel){
-            for(int j=0;j<MENU_ROW_H;j++)
-                fill(d,stride,17,y+j,341,1,classic?blend(blend(chosen,0xffffff,25,100),blend(chosen,0,15,100),(unsigned)j,MENU_ROW_H-1):chosen);
-        }else fill(d,stride,22,y+MENU_ROW_H-1,331,1,rule);
-        text(d,stride,29,y+9,names[i],sel?fg:ink,3);
-        text(d,stride,334,y+9,">",sel?fg:rule,3);
-    }
-    int height=MENU_VISIBLE*MENU_PITCH,thumb=height*MENU_VISIBLE/count;
-    fill(d,stride,363,MENU_TOP,3,height,rule);
-    fill(d,stride,363,MENU_TOP+first*height/count,3,thumb,accent);
 }
 static void pong(u32*d,unsigned s,const ArcadeApp *a) {
     const Q2Pong*p=&a->pong;
-    line_heading(d,s,"PONG");
-    text(d,s,30,52,"YOU",DIM,1); number(d,s,62,52,p->player_score,WHITE,1);
-    text(d,s,242,52,"CPU",DIM,1); number(d,s,274,52,p->cpu_score,WHITE,1);
-    fill(d,s,27,68,321,217,BLACK);
-    border(d,s,27,68,321,217,OUTLINE);
-    for(int y=77;y<270;y+=22)fill(d,s,187,y,2,12,OUTLINE);
-    fill(d,s,34,68+p->player_y*214/240,8,48*214/240,CYAN);
-    fill(d,s,333,68+p->cpu_y*214/240,8,48*214/240,WHITE);
-    fill(d,s,27+p->ball_x,68+p->ball_y*214/240,7,7,GOLD);
-    footer(d,s,"WHEEL MOVE  RETURN PAUSE");
+    bar(d,s,"Pong");
+    score(d,s,27,"You",p->player_score,LEFT);
+    score(d,s,348,"CPU",p->cpu_score,RIGHT);
+    fill(d,s,27,68,321,217,T->rest);
+    for(int y=77;y<270;y+=22)fill(d,s,187,y,2,12,T->quiet);
+    fill(d,s,34,68+p->player_y*214/240,8,48*214/240,T->lit);
+    fill(d,s,333,68+p->cpu_y*214/240,8,48*214/240,T->ink);
+    fill(d,s,27+p->ball_x,68+p->ball_y*214/240,7,7,T->lit);
 }
 static void blocks(u32*d,unsigned s,const ArcadeApp*a) {
     const Q2Blocks*b=&a->blocks;
-    line_heading(d,s,"TETRIS");
-    text(d,s,47,63,"SCORE",DIM,1);
-    number(d,s,47,79,b->score,WHITE,3);
-    text(d,s,258,63,"LEVEL",DIM,1);
-    number(d,s,272,80,b->level,WHITE,3);
-    fill(d,s,102,66,112,222,BLACK);
-    border(d,s,101,65,114,224,OUTLINE);
+    bar(d,s,"Tetris");
+    caption_over(d,s,54,72,"Score",digits(b->score));
+    caption_over(d,s,54,136,"Best",digits(a->best_blocks));
+    caption_over(d,s,294,72,"Level",digits(b->level));
+    text(d,s,294,136,16,"Next",T->quiet,CAPTION,MID);
     for(int y=0;y<Q2_BOARD_H;++y)
         for(int x=0;x<Q2_BOARD_W;++x){
             int cell=q2_blocks_cell(b,x,y);
             fill(d,s,103+x*11,67+y*11,10,10,
-                 cell>0&&cell<8?palette[cell]:PANEL);
+                 cell>0&&cell<8?palette[cell]:T->rest);
         }
-    text(d,s,253,130,"NEXT",DIM,3);
     for(int y=0;y<4;++y)
         for(int x=0;x<4;++x){
             int cell=q2_blocks_next_cell(b,x,y);
             if(cell>0&&cell<8)
-                fill(d,s,254+x*13,162+y*13,12,12,palette[cell]);
+                fill(d,s,269+x*13,160+y*13,12,12,palette[cell]);
         }
-    text(d,s,247,235,"BEST",DIM,1);
-    number(d,s,247,248,a->best_blocks,WHITE,1);
-    footer(d,s,a->music?"WHEEL ROTATE  DRAG MOVE":"WHEEL ROTATE  LEFT RIGHT MOVE");
 }
 static void breakout(u32*d,unsigned s,const ArcadeApp*a) {
     const Q2Breakout*b=&a->breakout;
-    line_heading(d,s,"BREAKOUT");
-    text(d,s,29,52,"SCORE",DIM,1);
-    number(d,s,77,52,b->score,WHITE,1);
-    text(d,s,200,52,"LIVES",DIM,1);
-    number(d,s,248,52,b->lives,WHITE,1);
-    text(d,s,283,52,"LV",DIM,1);
-    number(d,s,308,52,b->level,WHITE,1);
-    fill(d,s,27,68,321,217,BLACK);
-    border(d,s,27,68,321,217,OUTLINE);
+    bar(d,s,"Breakout");
+    score(d,s,27,"Score",b->score,LEFT);
+    score(d,s,210,"Lives",b->lives,RIGHT);
+    score(d,s,348,"Level",b->level,RIGHT);
+    fill(d,s,27,68,321,217,T->rest);
     for(int y=0;y<5;++y)
         for(int x=0;x<8;++x){
             int cell=b->bricks[y][x];
             if(cell) fill(d,s,43+x*36,68+(27+y*16)*214/240,32,12,palette[cell]);
         }
-    fill(d,s,27+b->paddle_x,68+220*214/240,48,6,CYAN);
-    fill(d,s,27+b->ball_x-3,68+b->ball_y*214/240-3,7,7,WHITE);
-    if(b->waiting)centered(d,s,215,"CENTER TO LAUNCH",GOLD,1);
-    footer(d,s,"WHEEL MOVE  RETURN PAUSE");
+    fill(d,s,27+b->paddle_x,68+220*214/240,48,6,T->lit);
+    fill(d,s,27+b->ball_x-3,68+b->ball_y*214/240-3,7,7,T->ink);
+    if(b->waiting)text(d,s,SCREEN_W/2,206,20,"Centre to launch",T->quiet,CAPTION,MID);
 }
 /* Original fixed-point/pixel primitives: no textures, heap or SDL. */
 static void disc(u32*d,unsigned s,int cx,int cy,int radius,u32 color){
@@ -226,7 +223,7 @@ static void ocean(u32*d,unsigned s,int x,int y,int w,int h){
     fill(d,s,x,y,w,h,0x075070);
     for(int j=0;j<h;j+=18){
         fill(d,s,x,y+j,w,8,(j/18)%2?0x0e617f:0x0a5777);
-        for(int i=8+(j%23);i<w-10;i+=33)
+        for(int i=8+(j%23);i<=w-17;i+=33)
             fill(d,s,x+i,y+j+5,17,1,0x278ca2);
     }
 }
@@ -242,13 +239,14 @@ static void ship_icon(u32*d,unsigned s,int x,int y,int w,int h,u32 color){
 }
 static void battleship(u32*d,unsigned s,const ArcadeApp*a){
     const Q2Mini*g=&a->mini;
-    line_heading(d,s,"BATTLESHIP");
+    bar(d,s,"Battleship");
     /* Always-visible ship silhouette advertises the naval setting. */
     ocean(d,s,25,49,326,237);
-    ship_icon(d,s,23,49,64,16,0x9ebbc4);
-    text(d,s,99,51,"HITS",0xddf5fb,1);number(d,s,135,51,g->score,0xffce60,1);
-    text(d,s,209,51,"SHOTS",0xddf5fb,1);
-    number(d,s,257,51,g->lives-g->moves,0xffce60,1);
+    ship_icon(d,s,29,51,64,16,0x9ebbc4);
+    text(d,s,107,50,18,"Hits",0xddf5fb,CAPTION,LEFT);
+    text(d,s,141,50,18,digits(g->score),0xffce60,CAPTION,LEFT);
+    text(d,s,209,50,18,"Shots",0xddf5fb,CAPTION,LEFT);
+    text(d,s,256,50,18,digits(g->lives-g->moves),0xffce60,CAPTION,LEFT);
     for(int y=0;y<6;y++)for(int x=0;x<6;x++){
         int xx=56+x*44,yy=69+y*36;
         int selected=g->cursor==y*6+x;
@@ -274,59 +272,56 @@ static void battleship(u32*d,unsigned s,const ArcadeApp*a){
             fill(d,s,xx+19,yy+2,6,3,0xffdb61);
         }
     }
-    if(g->last_result==3)text(d,s,83,270,"SHIP SUNK",0xffd665,1);
-    else if(g->last_result==1)text(d,s,98,270,"DIRECT HIT",0xffd665,1);
-    else if(g->last_result==2)text(d,s,112,270,"SPLASH",0xc0e5f5,1);
-    footer(d,s,"WHEEL AIM  CENTER FIRE");
+    static const char *const results[]={"","Direct Hit","Splash","Ship Sunk"};
+    if(g->last_result>0&&g->last_result<4)
+        text(d,s,SCREEN_W/2,290,20,results[g->last_result],T->ink,CAPTION,MID);
 }
-static void mine_icon(u32*d,unsigned s,int cx,int cy){
+static void mine_icon(u32*d,unsigned s,int cx,int cy,u32 ink){
     /* Spiked mine with a white glint, readable at one board cell. */
-    stroke(d,s,cx-7,cy,cx+7,cy,0x222222,2);
-    stroke(d,s,cx,cy-7,cx,cy+7,0x222222,2);
-    stroke(d,s,cx-5,cy-5,cx+5,cy+5,0x222222,2);
-    stroke(d,s,cx-5,cy+5,cx+5,cy-5,0x222222,2);
-    disc(d,s,cx,cy,6,0x222222);
-    disc(d,s,cx-2,cy-2,2,0xeeeeec);
+    stroke(d,s,cx-7,cy,cx+7,cy,ink,2);
+    stroke(d,s,cx,cy-7,cx,cy+7,ink,2);
+    stroke(d,s,cx-5,cy-5,cx+5,cy+5,ink,2);
+    stroke(d,s,cx-5,cy+5,cx+5,cy-5,ink,2);
+    disc(d,s,cx,cy,6,ink);
+    disc(d,s,cx-2,cy-2,2,ink==0x222222?0xeeeeec:0x222222);
 }
-static void flag_icon(u32*d,unsigned s,int x,int y){
-    fill(d,s,x+7,y+5,2,15,0x222222);
+static void flag_icon(u32*d,unsigned s,int x,int y,u32 ink){
+    fill(d,s,x+7,y+5,2,15,ink);
     fill(d,s,x+9,y+5,9,5,0xe83d42);
     fill(d,s,x+9,y+10,6,3,0xe83d42);
-    fill(d,s,x+5,y+20,7,2,0x222222);
+    fill(d,s,x+5,y+20,7,2,ink);
 }
 static void minesweeper(u32*d,unsigned s,const ArcadeApp*a){
     const Q2Mini*g=&a->mini;
-    static const u32 digits[9]={0,0x4a90d9,0x4bc785,0xe86666,
+    static const u32 counts[9]={0,0x4a90d9,0x4bc785,0xe86666,
         0x2a4a8a,0x8c2f2f,0x13838d,0,0x949294};
-    line_heading(d,s,"MINESWEEPER");
-    text(d,s,36,52,"MINES",DIM,1);
-    number(d,s,84,52,(unsigned)(g->mine_total-g->flags_placed),WHITE,1);
-    text(d,s,240,52,"TIME",DIM,1);
-    number(d,s,282,52,g->elapsed_s,WHITE,1);
+    u32 art=T->light?0x222222:0xd8d8d8; /* a mine's and a flag pole's, on a cell at rest */
+    bar(d,s,"Minesweeper");
+    score(d,s,MS_BOARD_X,"Mines",(unsigned)(g->mine_total-g->flags_placed),LEFT);
+    score(d,s,MS_BOARD_X+MINI_MS_COLS*MS_CELL,"Time",g->elapsed_s,RIGHT);
     fill(d,s,MS_BOARD_X-1,MS_BOARD_Y-1,
-         MINI_MS_COLS*MS_CELL+2,MINI_MS_ROWS*MS_CELL+2,OUTLINE);
+         MINI_MS_COLS*MS_CELL+2,MINI_MS_ROWS*MS_CELL+2,T->line);
     for(int row=0;row<MINI_MS_ROWS;row++)for(int col=0;col<MINI_MS_COLS;col++){
         int x=MS_BOARD_X+col*MS_CELL,y=MS_BOARD_Y+row*MS_CELL;
         int mine=g->mines[row][col],show_mine=g->finished&&!g->won&&mine;
         int show_flag=g->flagged[row][col]||(g->finished&&g->won&&mine);
         int hit=g->finished&&!g->won&&mine&&g->cursor==row*MINI_MS_COLS+col;
         if(g->revealed[row][col]&&!show_mine){
-            fill(d,s,x,y,MS_CELL,MS_CELL,a->theme.light?0xdcdcdc:0x11161c);
+            fill(d,s,x,y,MS_CELL,MS_CELL,T->page);
             int n=g->adj[row][col];
             if(n){
                 char digit[2]={(char)('0'+n),0};
-                text(d,s,x+9,y+7,digit,n==7?WHITE:digits[n],1);
+                text(d,s,x+MS_CELL/2+1,y,MS_CELL,digit,n==7?T->ink:counts[n],CAPTION,MID);
             }
         }else{
-            fill(d,s,x,y,MS_CELL,MS_CELL,hit?0xe83d42:PANEL);
-            if(show_flag)flag_icon(d,s,x,y);
-            else if(show_mine)mine_icon(d,s,x+MS_CELL/2,y+MS_CELL/2);
+            fill(d,s,x,y,MS_CELL,MS_CELL,hit?0xe83d42:T->rest);
+            if(show_flag)flag_icon(d,s,x,y,art);
+            else if(show_mine)mine_icon(d,s,x+MS_CELL/2,y+MS_CELL/2,hit?0x222222:art);
         }
         if(g->cursor==row*MINI_MS_COLS+col)
             border(d,s,x+1,y+1,MS_CELL-2,MS_CELL-2,0xffcf64);
-        border(d,s,x,y,MS_CELL,MS_CELL,OUTLINE);
+        border(d,s,x,y,MS_CELL,MS_CELL,T->line);
     }
-    footer(d,s,a->music?"WHEEL MOVE  TAP REVEAL  HOLD FLAG":"WHEEL MOVE  CENTER REVEAL  PLAY FLAG");
 }
 
 /* The four suit shapes, drawn at one or two framebuffer pixels per cell. */
@@ -364,8 +359,7 @@ static void sol_card(u32 *d, unsigned s, int x, int y, int card, int whole, int 
     }
     int value=card & ~UP, suit=value/13;
     u32 ink=suit==1 || suit==2 ? 0xd01818 : 0x101010;
-    int scale=fan>=17 ? 2 : 1;
-    text(d,s,x+5,y+2,ranks[value%13],ink,scale);
+    face_text(d,s,fan>=17 ? &bold14 : &bold10,x+5,y+2,fan>=17 ? 13 : 10,ranks[value%13],ink,LEFT,0);
     suit_pip(d,s,x+28,y+2,suit,1,ink);
     if(whole)suit_pip(d,s,x+(SOL_W-22)/2,y+20,suit,2,ink);
 }
@@ -375,6 +369,7 @@ static void solitaire(u32 *d, unsigned s, const ArcadeApp *a) {
     const struct solitaire *b=&g->state.sol;
     const u32 hand=0xffd23c;
     fill(d,s,0,0,SCREEN_W,SCREEN_H,0x2b7437);
+    bar(d,s,"Solitaire");
     for(int p=0;p<PILES;p++){
         int n=b->len[p], x=SOL_X+SOL_PITCH*sol_column[p];
         int y=p<TABLEAU ? SOL_Y : SOL_TABLE_Y;
@@ -397,69 +392,60 @@ static void solitaire(u32 *d, unsigned s, const ArcadeApp *a) {
         if(p==b->cur)
             border(d,s,x-1,y-1,SOL_W+2,SOL_H+2,g->picking ? 0xffffff : hand);
     }
-    const char *hint="WHEEL SELECT  RETURN MENU";
-    if(b->cur==STOCK && b->len[STOCK])
-        hint="TAP DECK OR PRESS CENTER TO DRAW";
-    else if(b->cur==STOCK && b->len[WASTE])
-        hint="TAP DECK OR PRESS CENTER TO RECYCLE";
-    else if(g->picking)
-        hint="TAP DESTINATION OR PRESS CENTER TO DROP";
-    else if(b->cur==WASTE && b->len[WASTE])
-        hint="TAP FACE-UP CARD OR PRESS CENTER TO PICK UP";
-    else if(b->cur!=STOCK && b->len[b->cur])
-        hint="TAP PILE OR PRESS CENTER TO PICK UP";
-    centered(d,s,304,hint,0xe9f2ea,1);
-    if(a->solitaire_confirm){
-        card_box(d,s,72,109,232,94,0x172b1b);
-        centered(d,s,125,"NEW GAME?",0xffffff,2);
-        fill(d,s,78,163,108,34,0x2b7437);
-        fill(d,s,190,163,108,34,0x3d4c3f);
-        text(d,s,98,176,"CENTER YES",0xffffff,1);
-        text(d,s,210,176,"RETURN NO",0xffffff,1);
-    }
 }
 
 static void originals(u32*d,unsigned s,const ArcadeApp*a){
     const OriginalGame*g=&a->original;
     if(g->kind==ORIGINAL_SUDOKU){
         const struct sudoku*b=&g->state.sud;
-        line_heading(d,s,"SUDOKU");
+        bar(d,s,"Sudoku");
         for(int i=0;i<81;i++){
-            int x=79+i%9*24,y=58+i/9*24,v=b->cell[i]&15;
-            fill(d,s,x,y,24,24,b->cell[i]&CLUE?PANEL:BG);
-            if(v)number(d,s,x+8,y+4,(unsigned)v,WHITE,3);
-            border(d,s,x,y,24,24,OUTLINE);
-            if(i==b->cur)border(d,s,x+1,y+1,22,22,SELECT);
+            int x=SUD_X+i%9*SUD_CELL,y=SUD_Y+i/9*SUD_CELL,v=b->cell[i]&15,on=i==b->cur;
+            fill(d,s,x,y,SUD_CELL,SUD_CELL,on?T->pick:b->cell[i]&CLUE?T->rest:T->page);
+            if(v)text(d,s,x+SUD_CELL/2+1,y+1,SUD_CELL,digits((unsigned)v),on?T->pick_ink:T->ink,ROW,MID);
+            border(d,s,x,y,SUD_CELL,SUD_CELL,T->line);
         }
-        for(int i=0;i<=9;i+=3){fill(d,s,79+i*24,58,2,216,WHITE);fill(d,s,79,58+i*24,216,2,WHITE);}
-        if(g->picking){text(d,s,25,145,"DIGIT",WHITE,1);number(d,s,38,162,(unsigned)g->pick,GOLD,3);}
-        footer(d,s,g->picking?"WHEEL DIGIT CENTER SET":"WHEEL MOVE CENTER EDIT");
+        for(int i=0;i<=9;i+=3){
+            fill(d,s,SUD_X+i*SUD_CELL,SUD_Y,2,9*SUD_CELL+2,T->ink);
+            fill(d,s,SUD_X,SUD_Y+i*SUD_CELL,9*SUD_CELL+2,2,T->ink);
+        }
+        if(g->picking)caption_over(d,s,SUD_X/2,157,"Digit",digits((unsigned)g->pick));
     }else if(g->kind==ORIGINAL_BRICKS){
         const struct bricks*b=&g->state.bricks;
-        line_heading(d,s,"BRICKS");
-        number(d,s,45,52,(unsigned)b->score,WHITE,1);number(d,s,306,52,(unsigned)b->lives,WHITE,1);
+        bar(d,s,"Bricks");
+        score(d,s,27,"Score",(unsigned)b->score,LEFT);
+        score(d,s,348,"Lives",(unsigned)b->lives,RIGHT);
         for(int ring=0;ring<RINGS;ring++)for(int seg=0;seg<SEGS;seg++)if(b->brick[ring]&(1u<<seg)){
             int rad=R_B+ring*BRICK_T+BRICK_T/2;
             for(int angle=seg*64+3;angle<(seg+1)*64-3;angle+=3)
                 disc(d,s,187+rad*original_cos(angle)/65536,174+rad*original_sin(angle)/65536,5,palette[ring+2]);
         }
         for(int angle=b->pa-PAD_HALF;angle<=b->pa+PAD_HALF;angle+=3)
-            disc(d,s,187+R_PAD*original_cos(angle)/65536,174+R_PAD*original_sin(angle)/65536,3,CYAN);
-        disc(d,s,187+b->x/65536,174+b->y/65536,4,WHITE);
-        if(b->state==AIM)centered(d,s,168,"CENTER LAUNCH",WHITE,1);
+            disc(d,s,187+R_PAD*original_cos(angle)/65536,174+R_PAD*original_sin(angle)/65536,3,T->lit);
+        disc(d,s,187+b->x/65536,174+b->y/65536,4,T->ink);
+        if(b->state==AIM){
+            text(d,s,187,156,18,"Centre",T->quiet,CAPTION,MID);
+            text(d,s,187,174,18,"to launch",T->quiet,CAPTION,MID);
+        }
     }else if(g->kind==ORIGINAL_SOLITAIRE){
         solitaire(d,s,a);
     }else{
         const struct snake*b=&g->state.snake;
-        line_heading(d,s,"SNAKE");
-        number(d,s,45,52,(unsigned)b->score,WHITE,1);
-        fill(d,s,77,62,220,220,PANEL);border(d,s,77,62,220,220,OUTLINE);
-        for(int i=0;i<b->len;i++){int pos=b->body[(b->tail+i)%SN_CELLS];fill(d,s,78+pos%20*11,63+pos/20*11,9,9,i==b->len-1?WHITE:CYAN);}
+        bar(d,s,"Snake");
+        score(d,s,77,"Score",(unsigned)b->score,LEFT);
+        fill(d,s,77,62,220,220,T->rest);
+        for(int i=0;i<b->len;i++){int pos=b->body[(b->tail+i)%SN_CELLS];fill(d,s,78+pos%20*11,63+pos/20*11,9,9,i==b->len-1?T->ink:T->lit);}
         disc(d,s,82+b->food%20*11,67+b->food/20*11,4,0xe86666);
-        footer(d,s,a->music?"TAP LEFT RIGHT TURN RETURN PAUSE":"LEFT RIGHT TURN RETURN PAUSE");
     }
 }
 
+static u32 blend(u32 a, u32 b, unsigned n, unsigned total) {
+    if (n > total) n = total;
+    unsigned r = (((a >> 16) & 255u) * (total - n) + ((b >> 16) & 255u) * n) / total;
+    unsigned g = (((a >> 8) & 255u) * (total - n) + ((b >> 8) & 255u) * n) / total;
+    unsigned bl = ((a & 255u) * (total - n) + (b & 255u) * n) / total;
+    return r << 16 | g << 8 | bl;
+}
 static void pool_line(u32*d,unsigned s,int x,int y,int tx,int ty,u32 c,int radius){
     int dx=tx-x,dy=ty-y,n=dx<0?-dx:dx,ay=dy<0?-dy:dy;
     if(ay>n)n=ay;
@@ -469,13 +455,13 @@ static void pool_line(u32*d,unsigned s,int x,int y,int tx,int ty,u32 c,int radiu
 static void pool_render(u32*d,unsigned s,const ArcadeApp*a){
     const Q2Pool*p=&a->pool;
     static const u32 colors[]={0xf8f8ee,0xf6c332,0x2559cc,0xd02f35,0x753ba2,0xf08025,0x15875b,0x872e28,0x171717};
-    line_heading(d,s,"8-BALL POOL");
-    text(d,s,12,49,p->turn==0?"PLAYER >":"PLAYER",WHITE,1);
-    text(d,s,279,49,p->local?"PLAYER 2":"CPU",p->turn?GOLD:WHITE,1);
+    bar(d,s,"8-Ball Pool");
+    text(d,s,27,34,20,"Player",p->turn?T->quiet:T->ink,CAPTION,LEFT);
+    text(d,s,348,34,20,p->local?"Player 2":"CPU",p->turn?T->ink:T->quiet,CAPTION,RIGHT);
     for(int k=0;k<2;k++)for(int i=0;i<7;i++){
         int g=p->group[k],ball=g==2?9+i:1+i;
-        int x=k?205+i*10:85+i*10;
-        disc(d,s,x,55,4,g&& !p->balls[ball].live?colors[(ball-1)%8+1]:OUTLINE);
+        int x=k?205+i*10:95+i*10;
+        disc(d,s,x,44,4,g&& !p->balls[ball].live?colors[(ball-1)%8+1]:T->rest);
     }
     fill(d,s,8,59,359,213,0x512f1b);
     for(int y=0;y<7;y++){
@@ -524,16 +510,17 @@ static void pool_render(u32*d,unsigned s,const ArcadeApp*a){
             int n=i%10;for(int yy=0;yy<5;yy++)for(int xx=0;xx<3;xx++)if(digits[n]&(1u<<(14-yy*3-xx)))fill(d,s,x-1+xx,y-2+yy,1,1,0x242424);
         }else disc(d,s,x-2,y-2,2,0xffffff);
     }
-    text(d,s,15,279,"POWER",WHITE,1);
-    fill(d,s,60,281,155,9,OUTLINE);fill(d,s,60,281,p->power*155/100,9,0xe8bc42);
-    text(d,s,232,279,p->ball_in_hand?"PLACE CUE":p->moving?"ROLLING":p->turn&&!p->local?"CPU AIMING":"AIM / SHOOT",WHITE,1);
-    footer(d,s,p->ball_in_hand?"TOUCH TABLE TO PLACE CUE":a->music?"WHEEL AIM  HOLD CENTER SHOOT  TAP POWER":"WHEEL AIM  HOLD CENTER SHOOT  PLAY POWER");
+    text(d,s,27,276,18,"Power",T->quiet,CAPTION,LEFT);
+    fill(d,s,POOL_POWER_X,281,POOL_POWER_W,9,T->rest);
+    fill(d,s,POOL_POWER_X,281,p->power*POOL_POWER_W/100,9,0xe8bc42);
+    text(d,s,348,276,18,p->ball_in_hand?"Place Cue Ball":p->moving?"Rolling":p->turn&&!p->local?"CPU Aiming":"Aim",
+         T->ink,CAPTION,RIGHT);
 }
 
 void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
-    use_look(&a->theme);
-    fill(d,s,0,0,SCREEN_W,SCREEN_H,BG);
-    if(a->view==VIEW_SELECT){menu(d,s,a->selection,&a->theme);return;}
+    T=&a->theme;
+    fill(d,s,0,0,SCREEN_W,SCREEN_H,T->page);
+    if(a->view==VIEW_SELECT){menu(d,s,a);return;}
     if(a->game>=ARCADE_SUDOKU&&a->game<=ARCADE_SNAKE)originals(d,s,a);
     else if(a->game==ARCADE_PONG)pong(d,s,a);
     else if(a->game==ARCADE_BLOCKS)blocks(d,s,a);
@@ -542,19 +529,22 @@ void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
     else if(a->game==ARCADE_POOL)pool_render(d,s,a);
     else minesweeper(d,s,a);
     if(a->view==VIEW_PAUSE) {
-        static const char* names[]={"RESUME","RESTART","GAMES","EXIT"};
-        options(d,s,"PAUSED",names,4,a->option);
+        static const char *const names[]={"Resume","Restart","Games","Exit"};
+        popup(d,s,a,"Paused",names);
     } else if(a->view==VIEW_OVER) {
-        static const char* names[]={"RESTART","GAMES"};
-        const char *heading="GAME OVER";
-        if(a->game>=ARCADE_SUDOKU&&a->game<=ARCADE_SNAKE&&a->original.won)heading="YOU WIN";
-        if(a->game==ARCADE_POOL)heading=a->pool.winner==0?"YOU WIN":"CPU WINS";
+        static const char *const names[]={"Restart","Games"};
+        const char *heading="Game Over";
+        if(a->game>=ARCADE_SUDOKU&&a->game<=ARCADE_SNAKE&&a->original.won)heading="You Win";
+        if(a->game==ARCADE_POOL)heading=a->pool.winner==0?"You Win":"CPU Wins";
         if(a->game>=ARCADE_BATTLE&&a->game<=ARCADE_MINES) {
-            if(a->mini.outcome==1)heading=a->game==ARCADE_BATTLE?"FLEET SUNK":"YOU WIN";
-            else if(a->mini.outcome==2)heading="CPU WINS";
-            else if(a->game==ARCADE_BATTLE)heading="OUT OF SHOTS";
-            else if(a->game==ARCADE_MINES)heading="MINE HIT";
+            if(a->mini.outcome==1)heading=a->game==ARCADE_BATTLE?"Fleet Sunk":"You Win";
+            else if(a->mini.outcome==2)heading="CPU Wins";
+            else if(a->game==ARCADE_BATTLE)heading="Out of Shots";
+            else if(a->game==ARCADE_MINES)heading="Mine Hit";
         }
-        options(d,s,heading,names,2,a->option);
+        popup(d,s,a,heading,names);
+    } else if(a->solitaire_confirm) {
+        static const char *const names[]={"Cancel","New Game"};
+        popup(d,s,a,"New Game?",names);
     }
 }
