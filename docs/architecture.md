@@ -37,8 +37,9 @@ Existing portable game modules retain their original state layout and algorithms
 
 `src/render.c` paints with those colors: a title bar of the firmware's height, the page, the chosen row and
 the pop-up, all flat (Classic's bar and band are one color each, with no gradient). `app_popup()` in
-`src/app.c` is the pop-up's place, for the painter and for touch. Text is `src/font.h`, the firmware's two
-bold faces at the firmware's sizes, made by `tools/font.py`.
+`src/app.c` is the pop-up's place, for the painter and for touch. Text is `src/font.h`, the firmware's faces
+at its sizes, made by `tools/font.py`: the stock face, which is Arial, as Liberation Sans, its bold in
+Modern's bar, and Classic's own.
 
 ## Shared rounded-screen safe area
 

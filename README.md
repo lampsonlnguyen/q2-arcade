@@ -98,7 +98,7 @@ For migration notes, implementation boundaries and contributor guidance, see [do
 
 ## Credits and license
 
-Portable games and framework were developed for the `new-builtin-games` branch of Q2 Pod. Q2 card startup, input and frame-buffer integration follow the approach used in [DiamondBond's Q2 Fidget/Buddy](https://github.com/DiamondBond/q2-fidget), [Q2 2048](https://github.com/lampsonlnguyen/q2-2048) and [Q2 Dino Runner](https://github.com/lampsonlnguyen/q2-dino-runner). Text is drawn in Liberation Sans Bold (SIL OFL 1.1) and, under Classic, TeX Gyre Heros Bold (GUST Font License), as bitmaps made by `tools/font.py`. Original source remains GPL-3.0-or-later; see [LICENSE](LICENSE). No stock firmware or proprietary game binaries are distributed.
+Portable games and framework were developed for the `new-builtin-games` branch of Q2 Pod. Q2 card startup, input and frame-buffer integration follow the approach used in [DiamondBond's Q2 Fidget/Buddy](https://github.com/DiamondBond/q2-fidget), [Q2 2048](https://github.com/lampsonlnguyen/q2-2048) and [Q2 Dino Runner](https://github.com/lampsonlnguyen/q2-dino-runner). Text is drawn in Liberation Sans (SIL OFL 1.1) and, under Classic, TeX Gyre Heros Bold (GUST Font License), as bitmaps made by `tools/font.py`. Original source remains GPL-3.0-or-later; see [LICENSE](LICENSE). No stock firmware or proprietary game binaries are distributed.
 
 ## Automatic builds and releases
 

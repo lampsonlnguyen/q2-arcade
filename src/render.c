@@ -6,6 +6,8 @@
 #include "font.h"
 
 static const ArcadeTheme *T; /* the look, for the frame app_render draws */
+static int dimmed;           /* what is drawn now lies under a pop-up's shade, black at half */
+static u32 shaded(u32 color) { return dimmed ? color >> 1 & 0x7f7f7f : color; }
 static const u32 palette[] = {
     0, 0x32cbe6, 0xe8cd47, 0xaf80e7, 0x4bc785,
     0xe86666, 0x578bdf, 0xf39b40
@@ -16,7 +18,7 @@ static void fill(u32 *dst, unsigned stride, int x, int y, int w, int h, u32 colo
     if (x + w > SCREEN_W) w = SCREEN_W - x;
     if (y + h > SCREEN_H) h = SCREEN_H - y;
     if (w <= 0 || h <= 0) return;
-    color |= 0xff000000u;
+    color = 0xff000000u | shaded(color);
     for (int xx = x; xx < x + w; ++xx) {
         u32 *row = dst + xx * stride;
         for (int yy = y; yy < y + h; ++yy)
@@ -30,16 +32,19 @@ static void border(u32 *d, unsigned s, int x, int y, int w, int h, u32 c) {
 /* One pixel of color over what is there, alpha 0 to 255. */
 static void dab(u32 *d, unsigned s, int x, int y, u32 color, unsigned alpha) {
     u32 under=d[x*s+SCREEN_H-1-y],out=0;
+    color=shaded(color);
     for(int c=0;c<24;c+=8)
         out|=(((under>>c)&255)*(255-alpha)+((color>>c)&255)*alpha)/255<<c;
     d[x*s+SCREEN_H-1-y]=0xff000000u|out;
 }
-/* The theme's face, as Q2 Pod's: Classic's own, bold under the others. Titles and rows are ROW. */
-enum { CAPTION, ROW };
+/* Q2 Pod's face for a role: the stock one, bold in Modern's bar, or Classic's own. ROW is a list's
+ * row, a value and a pop-up's title; CHOICE a pop-up's row. */
+enum { CAPTION, ROW, CHOICE, BAR };
 enum { LEFT, MID, RIGHT };
-static const struct face *face_of(int size) {
-    static const struct face *const faces[2][2]={{&bold14,&bold18},{&heros14,&heros19}};
-    return faces[arcade_classic(T)][size];
+static const struct face *face_of(int role) {
+    static const struct face *const faces[2][4]={{&sans14,&sans17,&sans15,&sans17},
+                                                 {&heros15,&heros19,&heros16,&heros15}};
+    return role==BAR&&T->style==ARCADE_MODERN?&bold18:faces[arcade_classic(T)][role];
 }
 /* track: the space after each letter, 2 for Minimal's capitals */
 static int face_width(const struct face *f,const char *str,int track) {
@@ -64,8 +69,8 @@ static void face_text(u32 *d,unsigned s,const struct face *f,int x,int y,int h,c
         x+=width+track;
     }
 }
-static void text(u32 *d,unsigned s,int x,int y,int h,const char *str,u32 color,int size,int align) {
-    face_text(d,s,face_of(size),x,y,h,str,color,align,0);
+static void text(u32 *d,unsigned s,int x,int y,int h,const char *str,u32 color,int role,int align) {
+    face_text(d,s,face_of(role),x,y,h,str,color,align,0);
 }
 static const char *digits(unsigned value) {
     static char out[12];
@@ -73,12 +78,17 @@ static const char *digits(unsigned value) {
     do { *--p=(char)('0'+value%10); value/=10; } while(value);
     return p;
 }
-/* A caption and its number in the line under the bar, from x or ending at it. */
-static void score(u32 *d,unsigned s,int x,const char *name,unsigned value,int align) {
+/* A caption and its number on the 20 rows from y, from x or ending at it. */
+static void count(u32 *d,unsigned s,int x,int y,const char *name,unsigned value,u32 quiet,u32 ink,int align) {
     const char *n=digits(value);
-    if(align==RIGHT)x-=face_width(face_of(CAPTION),name,0)+5+face_width(face_of(CAPTION),n,0);
-    text(d,s,x,36,20,name,T->quiet,CAPTION,LEFT);
-    text(d,s,x+face_width(face_of(CAPTION),name,0)+5,36,20,n,T->ink,CAPTION,LEFT);
+    int width=face_width(face_of(CAPTION),name,0)+5;
+    if(align==RIGHT)x-=width+face_width(face_of(CAPTION),n,0);
+    text(d,s,x,y,20,name,quiet,CAPTION,LEFT);
+    text(d,s,x+width,y,20,n,ink,CAPTION,LEFT);
+}
+/* In the line under the bar. */
+static void score(u32 *d,unsigned s,int x,const char *name,unsigned value,int align) {
+    count(d,s,x,36,name,value,T->quiet,T->ink,align);
 }
 static void caption_over(u32 *d,unsigned s,int x,int y,const char *name,const char *value) {
     text(d,s,x,y,16,name,T->quiet,CAPTION,MID);
@@ -88,7 +98,7 @@ static void bar(u32 *d,unsigned s,const char *title) {
     int h=arcade_bar_h(T);
     fill(d,s,0,0,SCREEN_W,h,T->bar);
     if(T->bar_line!=T->bar)fill(d,s,0,h-1,SCREEN_W,1,T->bar_line);
-    text(d,s,SCREEN_W/2,0,h,title,T->ink,arcade_classic(T)?CAPTION:ROW,MID);
+    text(d,s,SCREEN_W/2,0,h,title,T->ink,BAR,MID);
 }
 static int root(int v) {
     int r=0;
@@ -112,11 +122,12 @@ static void popup(u32 *d,unsigned s,const ArcadeApp *a,const char *title,const c
     AppPopup p=app_popup(a);
     int classic=look->style==ARCADE_CLASSIC,modern=look->style==ARCADE_MODERN;
     int track=look->style==ARCADE_MINIMAL?2:0,radius=look->style==ARCADE_MINIMAL?6:12;
-    for(int x=0;x<SCREEN_W;++x)
-        for(int y=0;y<SCREEN_H;++y)dab(d,s,x,y,0,128);
-    round_box(d,s,POP_X-1,p.y-1,POP_W+2,p.h+2,radius+1,look->frame);
-    round_box(d,s,POP_X,p.y,POP_W,p.h,radius,look->box);
-    if(classic) { /* the title's strip, as the bar */
+    if(!classic) { /* a frame of two, inside the box */
+        round_box(d,s,POP_X,p.y,POP_W,p.h,radius,look->frame);
+        round_box(d,s,POP_X+2,p.y+2,POP_W-4,p.h-4,radius-2,look->box);
+    } else { /* a line round it, and the title's strip, as the bar */
+        round_box(d,s,POP_X-1,p.y-1,POP_W+2,p.h+2,radius+1,look->frame);
+        round_box(d,s,POP_X,p.y,POP_W,p.h,radius,look->box);
         round_box(d,s,POP_X,p.y,POP_W,2*radius,radius,T->bar);
         fill(d,s,POP_X,p.y+radius,POP_W,POP_ROW-radius,T->bar);
         fill(d,s,POP_X,p.y+POP_ROW,POP_W,1,look->frame);
@@ -128,7 +139,7 @@ static void popup(u32 *d,unsigned s,const ArcadeApp *a,const char *title,const c
         for(;str[n]&&n<23;++n)caps[n]=track&&str[n]>='a'&&str[n]<='z'?(char)(str[n]-32):str[n];
         caps[n]=0;
         if(i<0) {
-            face_text(d,s,face_of(modern?ROW:CAPTION),SCREEN_W/2,y,POP_ROW,caps,look->title,MID,track);
+            face_text(d,s,face_of(classic?BAR:ROW),SCREEN_W/2,y,POP_ROW,caps,look->title,MID,track);
             continue;
         }
         if(on&&classic) {
@@ -137,7 +148,7 @@ static void popup(u32 *d,unsigned s,const ArcadeApp *a,const char *title,const c
             if(last)round_box(d,s,POP_X,y+POP_ROW-2*radius,POP_W,2*radius,radius,look->pick);
         } else if(on&&modern) round_box(d,s,POP_X+10,y+1,POP_W-20,POP_ROW-2,6,look->pick);
         else if(on) round_box(d,s,POP_X+76,y+(POP_ROW-6)/2,6,6,3,look->pick);
-        face_text(d,s,face_of(track?CAPTION:ROW),modern?SCREEN_W/2:POP_X+(classic?16:92),y,POP_ROW,caps,
+        face_text(d,s,face_of(CHOICE),modern?SCREEN_W/2:POP_X+(classic?16:92),y,POP_ROW,caps,
                   on?look->pick_text:look->text,modern?MID:LEFT,track);
     }
 }
@@ -243,10 +254,8 @@ static void battleship(u32*d,unsigned s,const ArcadeApp*a){
     /* Always-visible ship silhouette advertises the naval setting. */
     ocean(d,s,25,49,326,237);
     ship_icon(d,s,29,51,64,16,0x9ebbc4);
-    text(d,s,107,50,18,"Hits",0xddf5fb,CAPTION,LEFT);
-    text(d,s,141,50,18,digits(g->score),0xffce60,CAPTION,LEFT);
-    text(d,s,209,50,18,"Shots",0xddf5fb,CAPTION,LEFT);
-    text(d,s,256,50,18,digits(g->lives-g->moves),0xffce60,CAPTION,LEFT);
+    count(d,s,107,49,"Hits",(unsigned)g->score,0xddf5fb,0xffce60,LEFT);
+    count(d,s,209,49,"Shots",(unsigned)(g->lives-g->moves),0xddf5fb,0xffce60,LEFT);
     for(int y=0;y<6;y++)for(int x=0;x<6;x++){
         int xx=56+x*44,yy=69+y*36;
         int selected=g->cursor==y*6+x;
@@ -311,7 +320,7 @@ static void minesweeper(u32*d,unsigned s,const ArcadeApp*a){
             int n=g->adj[row][col];
             if(n){
                 char digit[2]={(char)('0'+n),0};
-                text(d,s,x+MS_CELL/2+1,y,MS_CELL,digit,n==7?T->ink:counts[n],CAPTION,MID);
+                face_text(d,s,&bold14,x+MS_CELL/2+1,y,MS_CELL,digit,n==7?T->ink:counts[n],MID,0);
             }
         }else{
             fill(d,s,x,y,MS_CELL,MS_CELL,hit?0xe83d42:T->rest);
@@ -519,6 +528,7 @@ static void pool_render(u32*d,unsigned s,const ArcadeApp*a){
 
 void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
     T=&a->theme;
+    dimmed=app_popup(a).rows>0;
     fill(d,s,0,0,SCREEN_W,SCREEN_H,T->page);
     if(a->view==VIEW_SELECT){menu(d,s,a);return;}
     if(a->game>=ARCADE_SUDOKU&&a->game<=ARCADE_SNAKE)originals(d,s,a);
@@ -528,6 +538,7 @@ void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
     else if(a->game==ARCADE_BATTLE)battleship(d,s,a);
     else if(a->game==ARCADE_POOL)pool_render(d,s,a);
     else minesweeper(d,s,a);
+    dimmed=0;
     if(a->view==VIEW_PAUSE) {
         static const char *const names[]={"Resume","Restart","Games","Exit"};
         popup(d,s,a,"Paused",names);

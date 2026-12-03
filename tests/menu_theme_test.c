@@ -92,9 +92,91 @@ static void themes(void) {
     }
 }
 
+/* the columns from x0 to x1 that hold color on the h rows from y: 0, or last less first and one */
+static int span(int x0, int x1, int y, int h, uint32_t color) {
+    int first=-1,last=-2;
+    for(int x=x0;x<x1;x++)
+        for(int yy=y;yy<y+h;yy++)
+            if(pixel((unsigned)x,(unsigned)yy)==color){if(first<0)first=x;last=x;}
+    return last-first+1;
+}
+/* The pop-up against the firmware's own (popup_env and, up to 1.9.6, popup() in its games.c). */
+static void popups(void) {
+    int title[4],bar[4];
+    for(int theme=0;theme<4;theme++)for(int light=0;light<2;light++){
+        char config[40];
+        snprintf(config,sizeof config,"[IPOD]\nTHEME=%d\nLIGHT=%d\n",theme,light);
+        ArcadeApp app;
+        app_init(&app,42,0,0);
+        assert(app_launch(&app,ARCADE_SUDOKU));
+        show(&app,config);
+        bar[theme]=span(0,SCREEN_W,0,arcade_bar_h(&app.theme)-1,app.theme.ink);
+        uint32_t page=pixel(40,300),cell=pixel(SUD_X+4,SUD_Y+9*SUD_CELL-6);
+        assert(app_input(&app,"k u 170")&&app_input(&app,"w -28")&&app.option==1);
+        show(&app,config);
+        assert(pixel(40,300)==(page>>1&0x7f7f7f)); /* black at half over the game */
+        assert(pixel(SUD_X+4,SUD_Y+9*SUD_CELL-6)==(cell>>1&0x7f7f7f));
+        const ArcadePopup *look=&app.theme.popup;
+        AppPopup p=app_popup(&app);
+        unsigned mid=(unsigned)(p.top+3*POP_ROW+POP_ROW/2),chosen=(unsigned)(p.top+POP_ROW);
+        int minimal=look->style==ARCADE_MINIMAL,classic=look->style==ARCADE_CLASSIC;
+        if(classic)assert(pixel(POP_X-1,mid)==look->frame&&pixel(POP_X,mid)==look->box);
+        else assert(pixel(POP_X,mid)==look->frame&&pixel(POP_X+1,mid)==look->frame&&pixel(POP_X+2,mid)==look->box);
+        unsigned mark=POP_X+(minimal?79:200); /* the dot, or the bar past its text */
+        assert(pixel(mark,chosen+POP_ROW/2)==look->pick&&pixel(mark,mid)==look->box);
+        assert(span(POP_X+(classic?10:88),POP_X+POP_W-12,(int)chosen+4,POP_ROW-8,look->pick_text)>30);
+        assert(span(POP_X+(classic?10:88),POP_X+POP_W-12,(int)chosen+POP_ROW+4,POP_ROW-8,look->text)>30);
+        title[theme]=span(POP_X+10,POP_X+POP_W-10,p.y+(classic?4:8),POP_ROW-8,look->title);
+    }
+    assert(title[0]>title[2]+15); /* Minimal's capitals, two apart */
+    assert(title[1]==title[3]&&title[1]<title[2]); /* Classic's own face */
+    assert(bar[0]<bar[2]&&bar[1]==bar[3]&&bar[1]<bar[0]); /* bold in Modern's bar alone */
+}
+static void new_game(void) {
+    ArcadeApp app;
+    app_init(&app,42,0,0);
+    assert(app_launch(&app,ARCADE_SOLITAIRE));
+    show(&app,"[IPOD]\nTHEME=2\n");
+    assert(pixel(60,4)==app.theme.bar&&span(100,275,0,30,app.theme.ink)>40);
+    assert(app_input(&app,"k u 171"));
+    show(&app,"[IPOD]\nTHEME=2\n");
+    AppPopup p=app_popup(&app);
+    assert(pixel(POP_X+14,(unsigned)p.top+3)==app.theme.popup.pick);
+    assert(pixel(POP_X+14,(unsigned)p.top+POP_ROW+3)==app.theme.popup.box);
+}
+/* A tap acts on what is drawn under it. */
+static void touch(void) {
+    ArcadeApp app;
+    char tap[24];
+    app_init(&app,42,0,0);
+    assert(app_launch(&app,ARCADE_SUDOKU));
+    for(int i=0;i<81;i++){
+        int x=79+i%9*24+4,y=67+i/9*24+4;
+        for(int at=-4;at<20;at+=23){ /* the cell's first pixel, then its last */
+            snprintf(tap,sizeof tap,"t u %d %d",x+at,y+at);
+            assert(app_input(&app,tap)&&app.original.state.sud.cur==i);
+        }
+        show(&app,"[IPOD]\nTHEME=2\nACCENT=4\n");
+        assert(pixel((unsigned)x,(unsigned)y)==app.theme.pick);
+    }
+    app_init(&app,42,0,0);
+    assert(app_launch(&app,ARCADE_POOL));
+    for(int x=100;x<215;x+=19){
+        snprintf(tap,sizeof tap,"t u %d 285",x);
+        assert(app_input(&app,tap));
+        show(&app,"");
+        int end=POOL_POWER_X+span(POOL_POWER_X,SCREEN_W,285,1,0xe8bc42);
+        assert(pixel(POOL_POWER_X,285)==0xe8bc42&&pixel(POOL_POWER_X-1,285)==app.theme.page);
+        assert(end>=x-2&&end<=x+1);
+    }
+}
+
 int main(void) {
     solitaire_screen_margins();
     themes();
+    popups();
+    new_game();
+    touch();
     ArcadeApp app;
     app_init(&app,42,0,0);
     game_art();
