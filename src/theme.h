@@ -15,7 +15,8 @@ typedef struct {
     int light;                    /* the light half is on */
     int wheel_percent;            /* Q2POD/WHEELSENSITIVITY: 10-200 in tens, default 50 */
     /* Colours as the screen shows them. rest: a field or a cell at rest; quiet: captions;
-     * line: hairlines; pick: the chosen row; lit: a game piece in the accent. */
+     * line: hairlines; pick: the chosen row; lit: a game piece, in the accent, or in ink where the
+     * accent is too near rest. */
     unsigned page, bar, bar_line, ink, quiet, rest, line, pick, pick_ink, lit;
     ArcadePopup popup;
 } ArcadeTheme;
