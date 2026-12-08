@@ -242,6 +242,25 @@ static void test_orbit(void) {
     orbit_step(&o,100);assert(!o.ended);
     for(int i=0;i<500;i++)orbit_step(&o,100);
     assert(o.count<=ORBIT_CAP&&o.passed>10&&orbit_level(&o)>=5);
+    /* Competitive runs begin slowly and only unlock patterns over time. */
+    orbit_init(&o,42,ORBIT_CLASSIC,0);
+    orbit_step(&o,80);
+    assert(o.count==1&&o.next_ms==1350u&&o.rings[0].half==164);
+    int radius=o.rings[0].radius_mpx;
+    orbit_step(&o,100);
+    assert(radius-o.rings[0].radius_mpx==5800);
+    o.count=0;o.wave=12;o.next_ms=1;o.spawn_ms=0;o.time_ms=14000;
+    orbit_step(&o,10);
+    assert(o.pattern==ORBIT_SWEEP&&o.rings[0].spin==0);
+    o.count=0;o.wave=12;o.next_ms=1;o.spawn_ms=0;o.time_ms=45000;
+    orbit_step(&o,10);
+    assert(o.pattern==ORBIT_SPIRAL&&o.rings[0].spin!=0&&o.next_ms<1350u);
+    radius=o.rings[0].radius_mpx;
+    orbit_step(&o,100);
+    assert(radius-o.rings[0].radius_mpx==8000);
+    o.count=0;o.wave=16;o.next_ms=1;o.spawn_ms=0;o.time_ms=60000;
+    orbit_step(&o,10);
+    assert(o.pattern==ORBIT_BURST&&o.next_ms==950u);
     /* A seeded practice run cycles through every non-rush pattern. */
     orbit_init(&o,42,ORBIT_ZEN,0);unsigned seen=0;
     for(int i=0;i<300;i++){orbit_step(&o,100);seen|=1u<<(unsigned)o.pattern;}

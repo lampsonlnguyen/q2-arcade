@@ -54,27 +54,33 @@ void orbit_move(Q2Orbit *o, int raw, int percent) {
 static void spawn(Q2Orbit *o, int level) {
     if (o->count == ORBIT_CAP) return;
     unsigned phase=o->wave%4u;
-    int group=(int)(o->wave/4u%ORBIT_PATTERNS);
-    if(o->mode==ORBIT_CHAOS)group=(group+1)%ORBIT_PATTERNS;
-    if(o->mode==ORBIT_ZEN)group=(group==ORBIT_BURST?ORBIT_SWEEP:group);
+    /* Introduce one new pattern every 15 seconds, rather than throwing
+     * rotating gates and rushes at a player who is still learning. */
+    unsigned unlocked=1u+o->time_ms/15000u;
+    if(unlocked>ORBIT_PATTERNS)unlocked=ORBIT_PATTERNS;
+    int group=(int)(o->wave/4u%unlocked);
+    if(o->mode==ORBIT_ZEN)group=(int)(o->wave/4u%ORBIT_BURST);
     o->pattern=group;
     o->seed=o->seed*1664525u+1013904223u;
     int sign=(o->wave/4u)&1u?-1:1;
     int jitter=(int)((o->seed>>16)%41u)-20;
     int delta=0,spin=0,twin=0;
-    int half=o->mode==ORBIT_ZEN?164:o->mode==ORBIT_CHAOS?105-level*2:134-level*3;
+    int half=o->mode==ORBIT_ZEN?180:o->mode==ORBIT_CHAOS?140-level*4:164-level*4;
     switch(group){
-    case ORBIT_SWEEP: delta=sign*(100+jitter); break;
-    case ORBIT_ZIGZAG: delta=(phase&1u?-1:1)*sign*(184+jitter);break;
+    case ORBIT_SWEEP: delta=sign*(65+level*3+jitter); break;
+    case ORBIT_ZIGZAG: delta=(phase&1u?-1:1)*sign*(130+level*4+jitter);break;
     case ORBIT_TWIN: delta=sign*(108+jitter);twin=1;half-=12;break;
-    case ORBIT_SPIRAL: delta=sign*(135+jitter);spin=sign*(55+level*3);break;
+    case ORBIT_SPIRAL: delta=sign*(110+jitter);spin=sign*(32+level*3);break;
     case ORBIT_BURST: delta=(phase&1u?-1:1)*sign*(120+jitter);half-=5;break;
     }
     if(!o->wave)delta=0; /* a readable first gate */
     o->last_gap=(o->last_gap+delta)&1023;
     o->rings[o->count++]=(OrbitRing){ORBIT_OUTER*1000,o->last_gap,half,spin,0,twin};
     ++o->wave;
-    unsigned interval=o->mode==ORBIT_ZEN?1150u:o->mode==ORBIT_CHAOS?680u-(unsigned)level*18u:860u-(unsigned)level*23u;
+    unsigned seconds=o->time_ms/1000u;
+    if(seconds>120u)seconds=120u;
+    unsigned interval=o->mode==ORBIT_ZEN?1150u:
+                      o->mode==ORBIT_CHAOS?1120u-seconds*4u:1350u-seconds*5u;
     if(group==ORBIT_BURST&&o->mode!=ORBIT_ZEN)interval-=100u;
     o->next_ms=interval;
 }
@@ -87,7 +93,11 @@ void orbit_step(Q2Orbit *o, unsigned ms) {
         if(o->time_ms<359999000u)o->time_ms+=dt;
         o->flash_ms=o->flash_ms>dt?o->flash_ms-dt:0;
         int level=orbit_level(o);
-        int speed=o->mode==ORBIT_ZEN?48:o->mode==ORBIT_CHAOS?110+level*5:80+level*5;
+        unsigned seconds=o->time_ms/1000u;
+        if(seconds>120u)seconds=120u;
+        /* Smooth one-pixel/s increments, not sudden jumps at level changes. */
+        int speed=o->mode==ORBIT_ZEN?48:
+                  o->mode==ORBIT_CHAOS?78+(int)(seconds*3u/5u):58+(int)(seconds/2u);
         for(int i=0;i<o->count;){
             OrbitRing*r=&o->rings[i];
             int before=r->radius_mpx;
