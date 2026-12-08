@@ -11,6 +11,18 @@ int orbit_gap(int angle, int gap) {
     d -= 512;
     return d < 0 ? -d : d;
 }
+int orbit_open(const OrbitRing *r, int angle, int margin) {
+    return orbit_gap(angle,r->gap)+margin < r->half ||
+           (r->twin && orbit_gap(angle,r->gap+512)+margin < r->half);
+}
+int orbit_level(const Q2Orbit *o) {
+    unsigned level=o->time_ms/10000u;
+    return level>12u?12:(int)level;
+}
+const char *orbit_pattern_name(int pattern) {
+    static const char *const names[]={"Sweep","Zigzag","Twin gates","Spiral","Rush"};
+    return names[pattern>=0&&pattern<ORBIT_PATTERNS?pattern:0];
+}
 int orbit_shape_radius(int mode, int radius, int angle) {
     if (mode != ORBIT_HEXAGON) return radius;
     int offset = (((angle & 1023)*6 + 512) & 1023) - 512;
@@ -23,7 +35,8 @@ void orbit_init(Q2Orbit *o, unsigned seed, int mode, int ready) {
     o->ready = ready;
     o->angle = 768;
     o->last_gap = o->angle;
-    o->spawn_ms = 700;
+    o->spawn_ms = 0;
+    o->next_ms = 80;
 }
 void orbit_move(Q2Orbit *o, int raw, int percent) {
     if (o->ready || o->ended) return;
@@ -36,50 +49,72 @@ void orbit_move(Q2Orbit *o, int raw, int percent) {
     o->angle = (o->angle + o->fraction / 10000) & 1023;
     o->fraction %= 10000;
 }
+/* Sequences are coherent rather than unrelated random gates. The entire
+ * stream shares a radial velocity so a later ring never overtakes another. */
 static void spawn(Q2Orbit *o, int level) {
     if (o->count == ORBIT_CAP) return;
-    o->seed = o->seed * 1664525u + 1013904223u;
-    int delta = (int)((o->seed >> 16) % 361u) - 180;
-    int half = o->mode == ORBIT_ZEN ? 164 :
-               o->mode == ORBIT_CHAOS ? 105 - level * 3 : 144 - level * 4;
-    o->last_gap = (o->last_gap + delta) & 1023;
-    o->rings[o->count++] = (OrbitRing){ORBIT_OUTER * 1000, o->last_gap, half};
+    unsigned phase=o->wave%4u;
+    int group=(int)(o->wave/4u%ORBIT_PATTERNS);
+    if(o->mode==ORBIT_CHAOS)group=(group+1)%ORBIT_PATTERNS;
+    if(o->mode==ORBIT_ZEN)group=(group==ORBIT_BURST?ORBIT_SWEEP:group);
+    o->pattern=group;
+    o->seed=o->seed*1664525u+1013904223u;
+    int sign=(o->wave/4u)&1u?-1:1;
+    int jitter=(int)((o->seed>>16)%41u)-20;
+    int delta=0,spin=0,twin=0;
+    int half=o->mode==ORBIT_ZEN?164:o->mode==ORBIT_CHAOS?105-level*2:134-level*3;
+    switch(group){
+    case ORBIT_SWEEP: delta=sign*(100+jitter); break;
+    case ORBIT_ZIGZAG: delta=(phase&1u?-1:1)*sign*(184+jitter);break;
+    case ORBIT_TWIN: delta=sign*(108+jitter);twin=1;half-=12;break;
+    case ORBIT_SPIRAL: delta=sign*(135+jitter);spin=sign*(55+level*3);break;
+    case ORBIT_BURST: delta=(phase&1u?-1:1)*sign*(120+jitter);half-=5;break;
+    }
+    if(!o->wave)delta=0; /* a readable first gate */
+    o->last_gap=(o->last_gap+delta)&1023;
+    o->rings[o->count++]=(OrbitRing){ORBIT_OUTER*1000,o->last_gap,half,spin,0,twin};
+    ++o->wave;
+    unsigned interval=o->mode==ORBIT_ZEN?1150u:o->mode==ORBIT_CHAOS?680u-(unsigned)level*18u:860u-(unsigned)level*23u;
+    if(group==ORBIT_BURST&&o->mode!=ORBIT_ZEN)interval-=100u;
+    o->next_ms=interval;
 }
 void orbit_step(Q2Orbit *o, unsigned ms) {
-    if (o->ready || o->ended) return;
-    if (ms > 100) ms = 100;
-    /* Substeps bound collision sampling even on a delayed frame. */
-    while (ms && !o->ended) {
-        unsigned dt = ms > 10 ? 10 : ms;
-        ms -= dt;
-        if (o->time_ms < 359999000u) o->time_ms += dt;
-        int level = (int)(o->time_ms / 12000u);
-        if (level > 12) level = 12;
-        int speed = o->mode == ORBIT_ZEN ? 42 :
-                    o->mode == ORBIT_CHAOS ? 80 + level*5 : 54 + level*5;
-        unsigned interval = o->mode == ORBIT_ZEN ? 1450u :
-                            o->mode == ORBIT_CHAOS ? 950u - (unsigned)level*20u :
-                            1250u - (unsigned)level*30u;
-        for (int i = 0; i < o->count;) {
-            OrbitRing *r = &o->rings[i];
-            int before = r->radius_mpx;
-            r->radius_mpx -= speed * (int)dt;
-            if (o->mode != ORBIT_ZEN &&
-                before >= (ORBIT_RADIUS-ORBIT_MARGIN)*1000 &&
-                r->radius_mpx <= (ORBIT_RADIUS+ORBIT_MARGIN)*1000 &&
-                orbit_gap(o->angle,r->gap) + 28 >= r->half) {
-                o->ended = 1;
-                return;
+    if(o->ready||o->ended)return;
+    if(ms>100)ms=100;
+    while(ms&&!o->ended){
+        unsigned dt=ms>10?10:ms;
+        ms-=dt;
+        if(o->time_ms<359999000u)o->time_ms+=dt;
+        o->flash_ms=o->flash_ms>dt?o->flash_ms-dt:0;
+        int level=orbit_level(o);
+        int speed=o->mode==ORBIT_ZEN?48:o->mode==ORBIT_CHAOS?110+level*5:80+level*5;
+        for(int i=0;i<o->count;){
+            OrbitRing*r=&o->rings[i];
+            int before=r->radius_mpx;
+            r->radius_mpx-=speed*(int)dt;
+            r->drift+=r->spin*(int)dt;
+            r->gap=(r->gap+r->drift/1000)&1023;
+            r->drift%=1000;
+            if(before>=(ORBIT_RADIUS-ORBIT_MARGIN)*1000 &&
+               r->radius_mpx<=(ORBIT_RADIUS+ORBIT_MARGIN)*1000 &&
+               !orbit_open(r,o->angle,28)){
+                if(o->mode!=ORBIT_ZEN){o->ended=1;return;}
+                o->combo=0;
             }
-            if (r->radius_mpx < (ORBIT_RADIUS-ORBIT_MARGIN)*1000) {
+            if(r->radius_mpx<(ORBIT_RADIUS-ORBIT_MARGIN)*1000){
                 ++o->passed;
-                for (int j = i + 1; j < o->count; ++j) o->rings[j-1] = o->rings[j];
+                if(orbit_open(r,o->angle,28)){
+                    ++o->combo;
+                    if(o->combo>o->best_combo)o->best_combo=o->combo;
+                    o->flash_ms=180;
+                }
+                for(int j=i+1;j<o->count;++j)o->rings[j-1]=o->rings[j];
                 --o->count;
-            } else ++i;
+            }else ++i;
         }
-        o->spawn_ms += dt;
-        if (o->spawn_ms >= interval) {
-            o->spawn_ms -= interval;
+        o->spawn_ms+=dt;
+        if(o->spawn_ms>=o->next_ms){
+            o->spawn_ms-=o->next_ms;
             spawn(o,level);
         }
     }

@@ -135,7 +135,8 @@ static int select_option(ArcadeApp *a) {
         else { save_best(a); if(a->native_menu)a->quit=1;else a->view = VIEW_SELECT; }
     } else if(a->game==ARCADE_ORBIT){
         if(!a->orbit.ready)return 0;
-        a->orbit.ready=0;a->wheel_remainder=0;
+        /* Restart the scheduler for the selected mode without changing the seed. */
+        orbit_init(&a->orbit,a->orbit.seed,a->orbit.mode,0);a->wheel_remainder=0;
     } else if(a->game==ARCADE_POOL){
         return pool_event(a,Q2_GAME_CENTER,0,0,0);
     } else if(original_game(a)) {

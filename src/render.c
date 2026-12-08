@@ -545,6 +545,16 @@ static void orbit_render(u32*d,unsigned s,const ArcadeApp*a){
     orbit_time(d,s,78,36,o->time_ms,LEFT,0xffffff);
     text(d,s,347,36,20,o->mode==ORBIT_ZEN?"PRACTICE":"BEST",0xaab8ce,CAPTION,RIGHT);
     if(o->mode!=ORBIT_ZEN)orbit_time(d,s,347,56,a->best_orbit[o->mode],RIGHT,0xffffff);
+    int level=orbit_level(o);
+    u32 accent=neon[(o->mode+(unsigned)level)%4u];
+    int phase=(int)(o->time_ms/20u)&1023;
+    /* Slowly rotating radial spokes, with no full-screen flashing. */
+    for(int i=0;i<12;i++){
+        int angle=i*1024/12+phase;
+        int x=original_cos(angle),y=original_sin(angle);
+        stroke(d,s,187+x*47/65536,175+y*47/65536,
+               187+x*122/65536,175+y*122/65536,0x142236,1);
+    }
     for(int angle=0;angle<1024;angle+=4){
         orbit_dot(d,s,o->mode,ORBIT_OUTER+6,angle,1,0x23364c);
         orbit_dot(d,s,o->mode,ORBIT_RADIUS,angle,1,0x32465f);
@@ -553,12 +563,30 @@ static void orbit_render(u32*d,unsigned s,const ArcadeApp*a){
         const OrbitRing*r=&o->rings[i];
         u32 c=neon[(o->mode+i+(unsigned)o->passed)%4u];
         for(int angle=0;angle<1024;angle+=4)
-            if(orbit_gap(angle,r->gap)>=r->half)
+            if(!orbit_open(r,angle,0))
                 orbit_dot(d,s,o->mode,r->radius_mpx/1000,angle,4,c);
+        /* Small bright endcaps make the safe gates readable in motion. */
+        for(int k=0;k<(r->twin?2:1);k++){
+            orbit_dot(d,s,o->mode,r->radius_mpx/1000,r->gap+k*512-r->half,4,0xe5f7ff);
+            orbit_dot(d,s,o->mode,r->radius_mpx/1000,r->gap+k*512+r->half,4,0xe5f7ff);
+        }
     }
-    for(int angle=0;angle<1024;angle+=8)orbit_dot(d,s,o->mode,17,angle,1,neon[o->mode]);
-    orbit_dot(d,s,o->mode,ORBIT_RADIUS,o->angle,5,0xffffff);
-    orbit_dot(d,s,o->mode,ORBIT_RADIUS+4,o->angle,3,0xffffff);
+    for(int angle=0;angle<1024;angle+=8){
+        orbit_dot(d,s,o->mode,17,angle,1,accent);
+        if(o->flash_ms)orbit_dot(d,s,o->mode,19+(int)(180-o->flash_ms)/12,angle,1,accent);
+    }
+    if(!o->ready)text(d,s,187,165,20,digits((unsigned)level+1u),0xffffff,ROW,MID);
+    /* A directional triangular player with a short neon tail. */
+    for(int i=3;i>0;--i)
+        orbit_dot(d,s,o->mode,ORBIT_RADIUS,o->angle-i*17,4-i,accent);
+    int ar=orbit_shape_radius(o->mode,ORBIT_RADIUS,o->angle);
+    int px=187+ar*original_cos(o->angle)/65536,py=175+ar*original_sin(o->angle)/65536;
+    int ax=187+(ar+7)*original_cos(o->angle)/65536,ay=175+(ar+7)*original_sin(o->angle)/65536;
+    int bx=px+5*original_cos(o->angle+256)/65536,by=py+5*original_sin(o->angle+256)/65536;
+    int cx=px+5*original_cos(o->angle-256)/65536,cy=py+5*original_sin(o->angle-256)/65536;
+    stroke(d,s,bx,by,ax,ay,0xffffff,2);
+    stroke(d,s,cx,cy,ax,ay,0xffffff,2);
+    stroke(d,s,bx,by,cx,cy,0xffffff,2);
     if(o->ready){
         fill(d,s,84,113,207,124,0x101d31);
         text(d,s,187,119,25,"SELECT MODE",0xaab8ce,CAPTION,MID);
@@ -568,8 +596,11 @@ static void orbit_render(u32*d,unsigned s,const ArcadeApp*a){
         text(d,s,187,181,22,"Wheel to select",0xaab8ce,CAPTION,MID);
         text(d,s,187,205,22,"Centre to start",0xffffff,ROW,MID);
     }
-    text(d,s,28,298,17,orbit_name(o->mode),neon[o->mode],CAPTION,LEFT);
-    count(d,s,347,298,"Rings",(unsigned)o->passed,0xaab8ce,0xffffff,RIGHT);
+    text(d,s,28,298,17,orbit_name(o->mode),accent,CAPTION,LEFT);
+    if(!o->ready){
+        text(d,s,187,298,17,orbit_pattern_name(o->pattern),accent,CAPTION,MID);
+        count(d,s,347,298,"Streak",o->combo,0xaab8ce,0xffffff,RIGHT);
+    }
 }
 void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
     T=&a->theme;

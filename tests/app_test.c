@@ -223,20 +223,29 @@ static void test_orbit(void) {
     assert(!app_tick(&a,100)&&a.orbit.time_ms==0);
     assert(app_input(&a,"k u 218")&&a.view==VIEW_PLAY);
     a.orbit.count=1;
-    a.orbit.rings[0]=(OrbitRing){ORBIT_RADIUS*1000,512,120};
+    a.orbit.rings[0]=(OrbitRing){.radius_mpx=ORBIT_RADIUS*1000,.gap=512,.half=120};
     assert(app_tick(&a,10)&&a.view==VIEW_OVER&&a.best_orbit[ORBIT_HEXAGON]==10);
     assert(app_input(&a,"k u 218")&&a.view==VIEW_PLAY&&!a.orbit.ready);
     assert(a.orbit.mode==ORBIT_HEXAGON&&a.orbit.time_ms==0);
     Q2Orbit o;orbit_init(&o,42,ORBIT_CLASSIC,0);
     assert(orbit_gap(1010,10)==24);
-    o.count=1;o.rings[0]=(OrbitRing){ORBIT_RADIUS*1000,o.angle,120};
+    o.count=1;o.rings[0]=(OrbitRing){.radius_mpx=ORBIT_RADIUS*1000,.gap=o.angle,.half=120};
     for(int i=0;i<20;i++)orbit_step(&o,10);
-    assert(!o.ended&&o.passed==1);
+    assert(!o.ended&&o.passed==1&&o.combo==1&&o.flash_ms>0);
+    OrbitRing twin={.gap=40,.half=100,.twin=1};
+    assert(orbit_open(&twin,40,28)&&orbit_open(&twin,552,28)&&!orbit_open(&twin,296,28));
     orbit_init(&o,42,ORBIT_ZEN,0);
-    o.count=1;o.rings[0]=(OrbitRing){ORBIT_RADIUS*1000,0,100};
+    o.count=1;o.rings[0]=(OrbitRing){.radius_mpx=90000,.gap=0,.half=100,.spin=100};
+    orbit_step(&o,100);assert(o.rings[0].gap==10);
+    orbit_init(&o,42,ORBIT_ZEN,0);
+    o.count=1;o.rings[0]=(OrbitRing){.radius_mpx=ORBIT_RADIUS*1000,.gap=0,.half=100};
     orbit_step(&o,100);assert(!o.ended);
     for(int i=0;i<500;i++)orbit_step(&o,100);
-    assert(o.count<=ORBIT_CAP&&o.passed>10);
+    assert(o.count<=ORBIT_CAP&&o.passed>10&&orbit_level(&o)>=5);
+    /* A seeded practice run cycles through every non-rush pattern. */
+    orbit_init(&o,42,ORBIT_ZEN,0);unsigned seen=0;
+    for(int i=0;i<300;i++){orbit_step(&o,100);seen|=1u<<(unsigned)o.pattern;}
+    assert((seen&15u)==15u);
 }
 int main(void) {
     test_orbit();
