@@ -9,12 +9,13 @@
 #include "theme.h"
 #include "original_games.h"
 #include "pool_core.h"
+#include "orbit_core.h"
 enum { SCREEN_W = 375, SCREEN_H = 320 };
 /* Q2 Pod's pop-up: a title, then rows of POP_ROW */
 enum { POP_W = 281, POP_X = (SCREEN_W - POP_W) / 2, POP_ROW = 32 };
 enum { MS_CELL = 25, MS_BOARD_X = 75, MS_BOARD_Y = 64 };
 enum { ARCADE_MENU, ARCADE_SUDOKU, ARCADE_BRICKS, ARCADE_SOLITAIRE, ARCADE_SNAKE, ARCADE_PONG, ARCADE_BLOCKS, ARCADE_BREAKOUT,
-       ARCADE_BATTLE, ARCADE_MINES, ARCADE_POOL, ARCADE_GAME_COUNT };
+       ARCADE_BATTLE, ARCADE_MINES, ARCADE_POOL, ARCADE_ORBIT, ARCADE_GAME_COUNT };
 enum { VIEW_SELECT, VIEW_PLAY, VIEW_PAUSE, VIEW_OVER };
 typedef uint32_t u32;
 typedef struct {
@@ -27,6 +28,8 @@ typedef struct {
     Q2Breakout breakout;
     Q2Mini mini;
     Q2Pool pool;
+    Q2Orbit orbit;
+    unsigned best_orbit[ORBIT_MODES];
     ArcadeTheme theme;
     int wheel_pixel_remainder;
     unsigned best_blocks, best_breakout, seed, accumulator;

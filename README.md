@@ -1,6 +1,6 @@
 # Q2 Arcade — downloadable game collection for Shanling Q2
 
-Q2 Arcade brings **Sudoku**, **Bricks**, **Solitaire**, **Snake**, **Pong**, **Tetris**, **Breakout**, **Battleship**, and **Minesweeper** to Q2 Pod as one optional SD-card application.
+Q2 Arcade brings **Sudoku**, **Bricks**, **Solitaire**, **Snake**, **Pong**, **Tetris**, **Breakout**, **Battleship**, **Minesweeper**, **8-Ball Pool**, and **Orbit** to Q2 Pod as one optional SD-card application.
 
 The original Pong/Blocks/Breakout gameplay cores and the portable framework are migrated from [`q2-pod/new-builtin-games`](https://github.com/lampsonlnguyen/q2-pod/tree/new-builtin-games). Unlike the original firmware version, these games are self-contained in one MIPS card executable with a launcher, Q2 framebuffer renderer and input-socket client.
 
@@ -23,7 +23,7 @@ If you installed an older build, rename the SD-card folder `.q2-arcade` to `.arc
 
 ### Controls
 
-The native Q2 Pod launcher contains nine games. Turn the wheel to scroll and press Centre to open a game. The firmware draws the list, status bar, theme and transitions. Touch selection is also supported.
+The native Q2 Pod launcher contains eleven games. Turn the wheel to scroll and press Centre to open a game. The firmware draws the list, status bar, theme and transitions. Touch selection is also supported.
 
 | Game | Controls | Goal |
 | --- | --- | --- |
@@ -36,6 +36,10 @@ The native Q2 Pod launcher contains nine games. Turn the wheel to scroll and pre
 | Breakout | Wheel or Left/Right moves paddle, Centre launches | Break all bricks |
 | Battleship | Wheel selects a cell, Centre fires, or tap a cell | Sink four hidden ships (eight segments) in 26 shots |
 | Minesweeper | Wheel, Left/Right, or tap to move the cursor; Centre reveals a cell, Play flags it | Clear the 9×9 board (10 mines) without hitting a mine |
+
+| Orbit | Wheel selects mode / steers, Centre starts, Left/Right steps | Dodge shrinking rings |
+
+Orbit is an original circular survival game with four modes: Orbit (classic), Hexagon, Chaos (faster and narrower gaps), and Zen (collision-free practice). Choose a mode with the wheel, then press Centre to start. Rotate clockwise or counterclockwise to stay inside the gaps. Return pauses; Restart immediately retries the selected mode. Best survival times are saved for the three competitive modes. Existing Blocks and Breakout scores are preserved when upgrading. Orbit uses Arcade's existing Music in Games option; no dedicated soundtrack is included.
 
 Press Return/Back while playing to open the common pause menu. The games
 use compact, original C graphics and game rules; no proprietary handheld

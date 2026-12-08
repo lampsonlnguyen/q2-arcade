@@ -48,20 +48,29 @@ static unsigned now_ms(void) {
 }
 struct save {
     u32 magic,blocks,breakout,checksum;
+    u32 orbit[ORBIT_MODES],orbit_checksum;
 };
 static struct save saved;
 static void load(void) {
-    struct save file;
+    struct save file={0};
     int fd=(int)sc(SYS_OPEN,(long)SAVE_FILE,O_CLOEXEC,0,0,0,0);
     if(fd<0)return;
     long n=sc(SYS_READ,fd,(long)&file,sizeof file,0,0,0);
     sc(SYS_CLOSE,fd,0,0,0,0,0);
-    if(n==(long)sizeof file && file.magic==SAVE_MAGIC &&
-       file.checksum==(SAVE_MAGIC^file.blocks^file.breakout^0xa5a55a5au))
-        saved=file;
+    if(n>=16 && file.magic==SAVE_MAGIC &&
+       file.checksum==(SAVE_MAGIC^file.blocks^file.breakout^0xa5a55a5au)){
+        saved.blocks=file.blocks;saved.breakout=file.breakout;
+        u32 check=0x4f524231u;
+        for(int i=0;i<ORBIT_MODES;i++)check^=file.orbit[i];
+        if(n==(long)sizeof file && check==file.orbit_checksum)
+            for(int i=0;i<ORBIT_MODES;i++)if(file.orbit[i]<=359999100u)saved.orbit[i]=file.orbit[i];
+    }
 }
 static void save(void) {
-    struct save file={SAVE_MAGIC,app.best_blocks,app.best_breakout,0};
+    struct save file={0};
+    file.magic=SAVE_MAGIC;file.blocks=app.best_blocks;file.breakout=app.best_breakout;
+    file.orbit_checksum=0x4f524231u;
+    for(int i=0;i<ORBIT_MODES;i++){file.orbit[i]=app.best_orbit[i];file.orbit_checksum^=file.orbit[i];}
     file.checksum=SAVE_MAGIC^file.blocks^file.breakout^0xa5a55a5au;
     int fd=(int)sc(SYS_OPEN,(long)SAVE_TEMP,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,
                    0644,0,0,0);
@@ -171,6 +180,7 @@ int q2_main(int argc,char **argv) {
     }
     load();
     app_init(&app,now_ms(),saved.blocks,saved.breakout);
+    for(int i=0;i<ORBIT_MODES;i++)app.best_orbit[i]=saved.orbit[i];
     if((game==ARCADE_SOLITAIRE || game==ARCADE_MENU) &&
        !load_solitaire(SOL_FILE) && load_solitaire(SOL_FIRMWARE))
         app.solitaire_dirty=1;

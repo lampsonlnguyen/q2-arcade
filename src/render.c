@@ -155,7 +155,7 @@ static void popup(u32 *d,unsigned s,const ArcadeApp *a,const char *title,const c
 /* The in-app list, the firmware's own page when it starts Arcade: its rows, and its chosen row. */
 static void menu(u32*d,unsigned s,const ArcadeApp *a) {
     static const char*const names[]={"Sudoku","Bricks","Solitaire","Snake","Pong","Tetris","Breakout",
-        "Battleship","Minesweeper","8-Ball Pool"};
+        "Battleship","Minesweeper","8-Ball Pool","Orbit"};
     int first=app_menu_first(a),h=arcade_row_h(T);
     bar(d,s,"Arcade");
     for(int row=0;row<app_menu_visible(a)&&first+row<ARCADE_GAME_COUNT-ARCADE_SUDOKU;row++){
@@ -526,6 +526,51 @@ static void pool_render(u32*d,unsigned s,const ArcadeApp*a){
          T->ink,CAPTION,RIGHT);
 }
 
+static void orbit_dot(u32*d,unsigned s,int mode,int radius,int angle,int size,u32 color){
+    int r=orbit_shape_radius(mode,radius,angle);
+    disc(d,s,187+r*original_cos(angle)/65536,175+r*original_sin(angle)/65536,size,color);
+}
+static void orbit_time(u32*d,unsigned s,int x,int y,unsigned ms,int align,u32 color){
+    char str[16]; const char *n=digits(ms/1000u);int i=0;
+    while(*n&&i<12)str[i++]=*n++;
+    str[i++]='.';str[i++]=(char)('0'+ms/100u%10u);str[i++]='s';str[i]=0;
+    text(d,s,x,y,20,str,color,ROW,align);
+}
+static void orbit_render(u32*d,unsigned s,const ArcadeApp*a){
+    const Q2Orbit*o=&a->orbit;
+    static const u32 neon[]={0x35d6ef,0x9d91ff,0xf8b44e,0x56d99b};
+    fill(d,s,0,0,SCREEN_W,SCREEN_H,0x080d19);
+    bar(d,s,"Orbit");
+    text(d,s,28,36,20,"TIME",0xaab8ce,CAPTION,LEFT);
+    orbit_time(d,s,78,36,o->time_ms,LEFT,0xffffff);
+    text(d,s,347,36,20,o->mode==ORBIT_ZEN?"PRACTICE":"BEST",0xaab8ce,CAPTION,RIGHT);
+    if(o->mode!=ORBIT_ZEN)orbit_time(d,s,347,56,a->best_orbit[o->mode],RIGHT,0xffffff);
+    for(int angle=0;angle<1024;angle+=4){
+        orbit_dot(d,s,o->mode,ORBIT_OUTER+6,angle,1,0x23364c);
+        orbit_dot(d,s,o->mode,ORBIT_RADIUS,angle,1,0x32465f);
+    }
+    for(int i=0;i<o->count;i++){
+        const OrbitRing*r=&o->rings[i];
+        u32 c=neon[(o->mode+i+(unsigned)o->passed)%4u];
+        for(int angle=0;angle<1024;angle+=4)
+            if(orbit_gap(angle,r->gap)>=r->half)
+                orbit_dot(d,s,o->mode,r->radius_mpx/1000,angle,4,c);
+    }
+    for(int angle=0;angle<1024;angle+=8)orbit_dot(d,s,o->mode,17,angle,1,neon[o->mode]);
+    orbit_dot(d,s,o->mode,ORBIT_RADIUS,o->angle,5,0xffffff);
+    orbit_dot(d,s,o->mode,ORBIT_RADIUS+4,o->angle,3,0xffffff);
+    if(o->ready){
+        fill(d,s,84,113,207,124,0x101d31);
+        text(d,s,187,119,25,"SELECT MODE",0xaab8ce,CAPTION,MID);
+        text(d,s,187,149,28,orbit_name(o->mode),neon[o->mode],BAR,MID);
+        text(d,s,99,149,28,"<",0xffffff,ROW,MID);
+        text(d,s,276,149,28,">",0xffffff,ROW,MID);
+        text(d,s,187,181,22,"Wheel to select",0xaab8ce,CAPTION,MID);
+        text(d,s,187,205,22,"Centre to start",0xffffff,ROW,MID);
+    }
+    text(d,s,28,298,17,orbit_name(o->mode),neon[o->mode],CAPTION,LEFT);
+    count(d,s,347,298,"Rings",(unsigned)o->passed,0xaab8ce,0xffffff,RIGHT);
+}
 void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
     T=&a->theme;
     dimmed=app_popup(a).rows>0;
@@ -537,6 +582,7 @@ void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
     else if(a->game==ARCADE_BREAKOUT)breakout(d,s,a);
     else if(a->game==ARCADE_BATTLE)battleship(d,s,a);
     else if(a->game==ARCADE_POOL)pool_render(d,s,a);
+    else if(a->game==ARCADE_ORBIT)orbit_render(d,s,a);
     else minesweeper(d,s,a);
     dimmed=0;
     if(a->view==VIEW_PAUSE) {

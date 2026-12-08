@@ -213,7 +213,33 @@ static void test_popup_touch(void) {
     }
 }
 
+static void test_orbit(void) {
+    ArcadeApp a;app_init(&a,42,0,0);
+    assert(app_launch(&a,ARCADE_ORBIT)&&a.orbit.ready&&!app_animated(&a));
+    assert(app_input(&a,"k u 223")&&a.orbit.mode==ORBIT_HEXAGON);
+    assert(app_input(&a,"k u 218")&&!a.orbit.ready);
+    assert(app_input(&a,"w -50")&&a.orbit.angle==0);
+    assert(app_input(&a,"k u 170")&&a.view==VIEW_PAUSE);
+    assert(!app_tick(&a,100)&&a.orbit.time_ms==0);
+    assert(app_input(&a,"k u 218")&&a.view==VIEW_PLAY);
+    a.orbit.count=1;
+    a.orbit.rings[0]=(OrbitRing){ORBIT_RADIUS*1000,512,120};
+    assert(app_tick(&a,10)&&a.view==VIEW_OVER&&a.best_orbit[ORBIT_HEXAGON]==10);
+    assert(app_input(&a,"k u 218")&&a.view==VIEW_PLAY&&!a.orbit.ready);
+    assert(a.orbit.mode==ORBIT_HEXAGON&&a.orbit.time_ms==0);
+    Q2Orbit o;orbit_init(&o,42,ORBIT_CLASSIC,0);
+    assert(orbit_gap(1010,10)==24);
+    o.count=1;o.rings[0]=(OrbitRing){ORBIT_RADIUS*1000,o.angle,120};
+    for(int i=0;i<20;i++)orbit_step(&o,10);
+    assert(!o.ended&&o.passed==1);
+    orbit_init(&o,42,ORBIT_ZEN,0);
+    o.count=1;o.rings[0]=(OrbitRing){ORBIT_RADIUS*1000,0,100};
+    orbit_step(&o,100);assert(!o.ended);
+    for(int i=0;i<500;i++)orbit_step(&o,100);
+    assert(o.count<=ORBIT_CAP&&o.passed>10);
+}
 int main(void) {
+    test_orbit();
     test_solitaire_resume();
     test_popup_touch();
     test_music();
@@ -226,7 +252,7 @@ int main(void) {
     assert(app_input(&pool,"k u 170")&&pool.runner.status==Q2_GAME_PAUSED);
     assert(!app_tick(&pool,100));
     assert(app_input(&pool,"k u 218")&&pool.runner.status==Q2_GAME_RUNNING);
-    assert(ARCADE_GAME_COUNT-ARCADE_SUDOKU==10);
+    assert(ARCADE_GAME_COUNT-ARCADE_SUDOKU==11);
     test_wheel_sensitivity();
     test_launcher();test_blocks();test_breakout();test_handheld();
     puts("Q2 Arcade card-app input and game integration tests passed");
