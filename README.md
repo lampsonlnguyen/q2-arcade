@@ -4,6 +4,10 @@ Q2 Arcade brings **Sudoku**, **Bricks**, **Solitaire**, **Snake**, **Pong**, **T
 
 The original Pong/Blocks/Breakout gameplay cores and the portable framework are migrated from [`q2-pod/new-builtin-games`](https://github.com/lampsonlnguyen/q2-pod/tree/new-builtin-games). Unlike the original firmware version, these games are self-contained in one MIPS card executable with a launcher, Q2 framebuffer renderer and input-socket client.
 
+## Development roadmap
+
+Arcade's long-term goal is to include all lightweight native Rockbox games and the full Rockbox Simon Tatham puzzle collection, alongside its existing games. See the [development roadmap](docs/roadmap.md) for the phased game inventory, native C integration plan and release acceptance criteria.
+
 ## Install
 
 1. From [the successful GitHub Actions build](https://github.com/lampsonlnguyen/q2-arcade/actions), download the artifact called **`q2-arcade-card-app`**. GitHub gives you a ZIP containing **another ZIP**, `q2-arcade.zip`.
