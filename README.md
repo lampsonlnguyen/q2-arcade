@@ -49,9 +49,9 @@ LCD game ROMs or artwork are included.
 
 Within the pause menu, use the wheel or physical Left/Right buttons to select **Resume**, **Restart**, **Games**, or **Exit**, then press Centre. Return from the pause menu goes back to the arcade's game list. Touch taps on the game picker are supported.
 
-**Physical button input:** The card manifest sets `audio=2`, and each game asks Q2 Pod for the sound when it starts, so the Left, Right, and Play/Pause hardware buttons reach the game rather than the music player. This also pauses the music while a game is open; music from the card plays on from where it was when you leave. Arcade does not generate audio.
+**Music in Games (on by default from 2.0):** your music keeps playing in every game, and the Play/Pause, Previous and Next buttons control it as they do everywhere else on Q2 Pod: play or pause, skip back, skip forward. Arcade does not generate audio.
 
-**Music in Games:** the switch at the bottom of the Arcade list keeps the music playing while you play, with Play/Pause, Previous and Next controlling it as usual, and stays as you set it. Every game then plays with the wheel, Centre and the touch screen:
+The **Music in Games** switch at the bottom of the Arcade list stays as you set it. Turn it off to give the games the buttons instead: each game then asks Q2 Pod for the sound when it starts (the manifest sets `audio=2`), so Left, Right and Play/Pause reach the game, the music pauses while a game is open, and it plays on from where it was when you leave. With the switch on, every game plays with the wheel, Centre and the touch screen:
 
 - **Tetris:** drag a finger left or right to move the piece a column at a time, and down to drop it faster. Taps work as before.
 - **Snake:** tap the left or right half of the screen to turn.

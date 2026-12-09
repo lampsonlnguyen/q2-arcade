@@ -4,16 +4,20 @@ extern long sc(long,long,long,long,long,long,long);
 enum {READ=4003,OPEN=4005,CLOSE=4006,UNLINK=4010,ACCEPT=4168,BIND=4169,
       LISTEN=4174,SEND=4178,SETSOCKOPT=4181,SOCKET=4183};
 #define SOCK "/tmp/q2-arcade.browse.sock"
-#define MUSIC "/mnt/mmc/.arcade/music" /* there: Music in Games is on */
+/* Music in Games is on unless this file is there (2.0 on). Before 2.0 it was off unless
+ * /mnt/mmc/.arcade/music was there; that file is now dropped when the switch is turned off. */
+#define MUSIC_OFF "/mnt/mmc/.arcade/music-off"
+#define MUSIC_OLD "/mnt/mmc/.arcade/music"
 static void close_fd(int fd){sc(CLOSE,fd,0,0,0,0,0);}
 int arcade_music(void){
-    int fd=(int)sc(OPEN,(long)MUSIC,0x80000,0,0,0,0);
-    if(fd<0)return 0;
-    close_fd(fd);return 1;
+    int fd=(int)sc(OPEN,(long)MUSIC_OFF,0x80000,0,0,0,0);
+    if(fd<0)return 1;
+    close_fd(fd);return 0;
 }
 static void set_music(int on){
-    if(!on){sc(UNLINK,(long)MUSIC,0,0,0,0,0);return;}
-    int fd=(int)sc(OPEN,(long)MUSIC,0x80000|0x100|1,0644,0,0,0);
+    if(on){sc(UNLINK,(long)MUSIC_OFF,0,0,0,0,0);return;}
+    sc(UNLINK,(long)MUSIC_OLD,0,0,0,0,0);
+    int fd=(int)sc(OPEN,(long)MUSIC_OFF,0x80000|0x100|1,0644,0,0,0);
     if(fd>=0)close_fd(fd);
 }
 static void reply(int fd){
