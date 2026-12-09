@@ -2,13 +2,31 @@
 
 ## Long-term objective
 
-Make Arcade the single native collection of lightweight games for Shanling Q2, eventually covering every simple native Rockbox game and the full Simon Tatham puzzle collection available in Rockbox, while preserving Arcade's original games. This is a roadmap, not an announcement of implemented ports.
+Make Arcade a native collection of lightweight games for Shanling Q2, eventually covering every simple native Rockbox game and Simon Tatham puzzle that is not already represented by a Q2 native game. Preserve Arcade's original games; do not reimplement games available elsewhere in the Q2 ecosystem. This is a roadmap, not an announcement of implemented ports.
 
-Use the upstream [Rockbox plugin catalog](https://github.com/Rockbox/rockbox/blob/master/apps/plugins/CATEGORIES) and [plugin sources](https://github.com/Rockbox/rockbox/tree/master/apps/plugins) as the inventory. Reconcile the inventory against a pinned upstream revision before implementation and refresh it as new simple games appear. No ROMs or emulators are required for the planned native games.
+Use the upstream [Rockbox plugin catalog](https://github.com/Rockbox/rockbox/blob/master/apps/plugins/CATEGORIES) and [plugin sources](https://github.com/Rockbox/rockbox/tree/master/apps/plugins) as the inventory. Reconcile the inventory against a pinned upstream revision and the current Q2 catalog before each implementation batch; refresh it as new simple games or Q2 ports appear. No ROMs or emulators are required for the planned native games.
 
 ## Existing collection — preserve
 
 The README documents Sudoku, circular Bricks, Solitaire, Snake, Pong, Tetris, Breakout, Battleship, Minesweeper, 8-Ball Pool and Orbit. Preserve these eleven games, settings, input behavior and existing saves. A documented game is not necessarily equivalent to every Rockbox variant; compare rules and features before declaring an upstream entry covered.
+
+## Catalog deduplication — excluded from new development
+
+Check the [official Q2 Pod games list](https://github.com/DiamondBond/q2-pod/blob/main/docs/apps.md#games), [iPod Classic Collection](https://github.com/Carbon-66/Q2-iPodGames), [Q2 Games](https://github.com/lampsonlnguyen/q2-games#status), and other existing native Q2 repositories before adding a game. A documented native implementation counts as existing even if it is not yet hardware-verified or in the official App Store. Do not treat every emulated ROM as a native game.
+
+| Excluded game or equivalent | Existing coverage |
+| --- | --- |
+| Jewels / Bejeweled-style match-three | [Diamond Crush](https://github.com/lampsonlnguyen/q2-diamond-crush) |
+| 2048 | [Q2 2048](https://github.com/lampsonlnguyen/q2-2048), Q2 Games |
+| Rockblox / Tetris | Arcade Tetris |
+| BrickMania / Breakout | Arcade Breakout, Q2 Games BrickMania |
+| Pong, Snake, Minesweeper | Arcade, Q2 Games |
+| Sudoku, Solitaire | Arcade |
+| Space Rocks, Sliding Puzzle, Reversi, Flipit, Maze, Codebuster, Dice, Jackpot, Robot Finds Kitten | Q2 Games |
+| Chessbox / Chess | [Chess & Checkers](https://github.com/Carbon-66/Q2-ChessCheckers) |
+| Simon Tatham Fifteen, Flip, Guess, Mines, Solo | Existing sliding puzzle, Flipit, Codebuster, Minesweeper, Sudoku respectively; do not add overlapping variants in this roadmap |
+
+Do not add redundant menu entries or duplicate games solely to achieve Rockbox feature parity. Distinct mechanics such as Rockblox 1D, Snake 2 (only if materially different), Same Game and Bubbles remain candidates; compare against existing native games first. If a new Q2 native implementation appears, move the corresponding backlog item to this exclusion table. Existing installed Arcade games, source, and saves are not removed by this policy. Hardware validation of existing games remains separate from the new-game backlog.
 
 ## Milestone A — common native C foundation
 
@@ -21,70 +39,53 @@ The README documents Sudoku, circular Bricks, Solitaire, Snake, Pong, Tetris, Br
 ## Milestone B — classic action games
 
 - [ ] Bubbles (`bubbles`)
-- [ ] Space Rocks (`spacerocks`)
 - [ ] Chopper (`chopper`)
 - [ ] Invadrox (`invadrox`)
 - [ ] Xobox (`xobox`)
 - [ ] Boomshine (`boomshine`)
 - [ ] Wormlet (`wormlet`)
-- [ ] Snake 2 (`snake2`), including distinct modes not covered by Snake
+- [ ] Snake 2 (`snake2`), only if source review confirms materially distinct gameplay from existing Snake
 - [ ] Rockblox 1D (`rockblox1d`), distinct from Tetris
-- [ ] BrickMania (`brickmania`): compare existing Breakout and add missing modes/features rather than needlessly duplicating the game
-- [ ] Rockblox (`rockblox`): compare existing Tetris and cover missing gameplay
-- [ ] Pong (`pong`) and Snake (`snake`): verify existing equivalents and close gaps
 
-Suggested first ports: Bubbles, Space Rocks, Chopper and Invadrox; use actual upstream code where compatible, adapting controls to Q2 rather than inventing unrelated clones.
+Suggested first ports: Bubbles, Chopper, Invadrox and Boomshine; use actual upstream code where compatible, adapting controls to Q2 rather than inventing unrelated clones.
 
 ## Milestone C — classic puzzles
 
-- [ ] Jewels (`jewels`)
 - [ ] Clix (`clix`)
-- [ ] Flipit (`flipit`)
 - [ ] Sokoban (`sokoban`)
 - [ ] Picross (`picross`)
 - [ ] Pegbox (`pegbox`)
 - [ ] Star (`star`)
-- [ ] Maze (`maze`)
 - [ ] Amaze (`amaze`)
 - [ ] MazezaM (`mazezam`)
-- [ ] Sliding Puzzle (`sliding_puzzle`)
-- [ ] Codebuster (`codebuster`)
-- [ ] 2048 (`2048`): integrate an in-Arcade implementation; keep the separate Q2 2048 app unaffected
-- [ ] Sudoku (`sudoku`) and Minesweeper (`minesweeper`): verify existing equivalents and close gaps
 
 ## Milestone D — cards, board and miscellaneous games
 
 - [ ] Blackjack (`blackjack`)
-- [ ] Chessbox (`chessbox`): preserve practical AI strength and response time
-- [ ] Reversi (`reversi`)
 - [ ] Goban (`goban`): preserve supported Go board/record functionality; do not promise an AI opponent unless implemented
 - [ ] Nim (`nim`)
-- [ ] Jackpot (`jackpot`): offline virtual play only
-- [ ] Dice (`dice`)
-- [ ] Robot Finds Kitten (`robotfindskitten`)
 - [ ] Pixel Painter (`pixel-painter`): assess as a creative mini-game; preserve its distinct features if suitable
-- [ ] Solitaire (`solitaire`): verify existing equivalent and close gaps
 
 ## Milestone E — Simon Tatham's Portable Puzzle Collection
 
-Port the common puzzle frontend and engine integration once, then add all 44 individual entries listed in the current Rockbox catalog. The `sgt-puzzles` launcher is infrastructure, not an extra game. Use the [Rockbox puzzle sources](https://github.com/Rockbox/rockbox/tree/master/apps/plugins/puzzles) and [original collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/) as references. Preserve generation, undo/redo, difficulty and save/resume where upstream supports them. Use existing Arcade equivalents only if they preserve the distinct puzzle variants.
+Port the common puzzle frontend and engine integration once, then add the distinct puzzles from the 44 individual entries listed in the current Rockbox catalog, excluding five overlapping entries recorded above (39 candidates before further review). The `sgt-puzzles` launcher is infrastructure, not an extra game. Use the [Rockbox puzzle sources](https://github.com/Rockbox/rockbox/tree/master/apps/plugins/puzzles) and [original collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/) as references. Preserve generation, undo/redo, difficulty and save/resume where upstream supports them. Avoid duplicate games across Arcade, other Q2 apps and the standalone puzzle batches.
 
 ### E1 — frontend and first games
 - [ ] Shared frontend: drawing, clipping, fonts, mouse/touch and wheel cursor, timers, seed generation and saved games
 - [ ] Bridges, Net, Light Up, Tents, Galaxies, Untangle, Flood, Same Game, Pattern, Dominosa
 
 ### E2 — grid and logic
-- [ ] Black Box, Cube, Filling, Flip, Guess, Keen, Loopy, Magnets, Map, Mosaic, Palisade, Pearl, Range, Rectangles, Separate, Singles, Slant, Towers, Tracks, Undead, Unequal, Unruly
+- [ ] Black Box, Cube, Filling, Keen, Loopy, Magnets, Map, Mosaic, Palisade, Pearl, Range, Rectangles, Separate, Singles, Slant, Towers, Tracks, Undead, Unequal, Unruly
 
 ### E3 — movement, remaining games and overlap review
-- [ ] Fifteen, Group, Inertia, Mines, Netslide, Pegs, Signpost, Sixteen, Slide, Sokoban, Solo, Twiddle
+- [ ] Group, Inertia, Netslide, Pegs, Signpost, Sixteen, Slide, Sokoban, Twiddle
 
-Track each individual puzzle's completion separately when implementing these batches (including overlap with Sudoku, Minesweeper and sliding puzzles).
+Track each individual puzzle's completion separately. Sokoban appears in both upstream families: implement it only once, using whichever compatible source best fits Arcade. Review the remaining puzzle variants for equivalent mechanics before starting work.
 
 ## Milestone F — catalog completeness and polish
 
-- [ ] Check every game-category entry upstream against a maintained manifest: native port, verified existing equivalent, deferred with reason, or explicit out-of-scope entry. No untracked simple native games.
-- [ ] For overlapping variants (e.g. Snake/Snake 2, Sudoku/Solo, Breakout/BrickMania), preserve distinct mechanics while avoiding redundant menu entries where practical.
+- [ ] Check every game-category entry upstream against a maintained manifest: native port, existing Q2 equivalent, deferred with reason, or explicit out-of-scope entry. No untracked simple native games.
+- [ ] Recheck the Q2 catalog and existing repositories before each batch; skip overlapping variants and document only genuinely distinct new games.
 - [ ] Verify readable layouts and usable touch targets on the rounded display, all themes, wheel sensitivity, pause/resume/exit, music mode, score/save persistence, malformed save handling and clean upgrade from the current release.
 - [ ] Measure package and binary size, RAM, CPU, frame pacing and battery impact. Keep regressions explicit; optimize or defer a problematic port rather than shipping an unusable game.
 - [ ] Update README, credits, instructions and CI coverage. Release in tested batches, not one giant release.
