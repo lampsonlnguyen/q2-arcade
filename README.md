@@ -6,7 +6,7 @@ The original Pong/Blocks/Breakout gameplay cores and the portable framework are 
 
 ## Development roadmap
 
-Arcade's long-term goal is to include all lightweight native Rockbox games and the full Rockbox Simon Tatham puzzle collection, alongside its existing games. See the [development roadmap](docs/roadmap.md) for the phased game inventory, native C integration plan and release acceptance criteria.
+Arcade's long-term goal is to include lightweight native Rockbox games and distinct Simon Tatham puzzles not already available in the Q2 native game catalog, alongside its existing games. Games covered by other Q2 apps are excluded from new development. See the [development roadmap](docs/roadmap.md) for the phased game inventory, native C integration plan and release acceptance criteria.
 
 ## Install
 
