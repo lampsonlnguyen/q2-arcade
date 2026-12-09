@@ -576,9 +576,7 @@ static void orbit_render(u32*d,unsigned s,const ArcadeApp*a){
         if(o->flash_ms)orbit_dot(d,s,o->mode,19+(int)(180-o->flash_ms)/12,angle,1,accent);
     }
     if(!o->ready)text(d,s,187,165,20,digits((unsigned)level+1u),0xffffff,ROW,MID);
-    /* A directional triangular player with a short neon tail. */
-    for(int i=3;i>0;--i)
-        orbit_dot(d,s,o->mode,ORBIT_RADIUS,o->angle-i*17,4-i,accent);
+    /* A directional triangular player. */
     int ar=orbit_shape_radius(o->mode,ORBIT_RADIUS,o->angle);
     int px=187+ar*original_cos(o->angle)/65536,py=175+ar*original_sin(o->angle)/65536;
     int ax=187+(ar+7)*original_cos(o->angle)/65536,ay=175+(ar+7)*original_sin(o->angle)/65536;
@@ -596,10 +594,11 @@ static void orbit_render(u32*d,unsigned s,const ArcadeApp*a){
         text(d,s,187,181,22,"Wheel to select",0xaab8ce,CAPTION,MID);
         text(d,s,187,205,22,"Centre to start",0xffffff,ROW,MID);
     }
-    text(d,s,28,298,17,orbit_name(o->mode),accent,CAPTION,LEFT);
+    /* Inset from the panel's rounded bottom corners. */
+    text(d,s,58,294,17,orbit_name(o->mode),accent,CAPTION,LEFT);
     if(!o->ready){
-        text(d,s,187,298,17,orbit_pattern_name(o->pattern),accent,CAPTION,MID);
-        count(d,s,347,298,"Streak",o->combo,0xaab8ce,0xffffff,RIGHT);
+        text(d,s,187,294,17,orbit_pattern_name(o->pattern),accent,CAPTION,MID);
+        count(d,s,317,294,"Streak",o->combo,0xaab8ce,0xffffff,RIGHT);
     }
 }
 void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
