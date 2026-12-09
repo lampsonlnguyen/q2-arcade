@@ -10,7 +10,7 @@ typedef struct {
     unsigned seed, time_ms, spawn_ms;
     int mode, ready, ended, angle, fraction, count, last_gap, passed;
     unsigned wave, next_ms, flash_ms, combo, best_combo;
-    int pattern;
+    int pattern, run, step, sign;
 } Q2Orbit;
 void orbit_init(Q2Orbit *o, unsigned seed, int mode, int ready);
 void orbit_move(Q2Orbit *o, int raw, int percent);

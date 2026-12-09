@@ -245,22 +245,27 @@ static void test_orbit(void) {
     /* Competitive runs begin slowly and only unlock patterns over time. */
     orbit_init(&o,42,ORBIT_CLASSIC,0);
     orbit_step(&o,80);
-    assert(o.count==1&&o.next_ms==1350u&&o.rings[0].half==164);
+    assert(o.count==1&&o.next_ms==1250u&&o.rings[0].half==156&&o.pattern==ORBIT_SWEEP);
     int radius=o.rings[0].radius_mpx;
     orbit_step(&o,100);
-    assert(radius-o.rings[0].radius_mpx==5800);
-    o.count=0;o.wave=12;o.next_ms=1;o.spawn_ms=0;o.time_ms=14000;
-    orbit_step(&o,10);
-    assert(o.pattern==ORBIT_SWEEP&&o.rings[0].spin==0);
-    o.count=0;o.wave=12;o.next_ms=1;o.spawn_ms=0;o.time_ms=45000;
-    orbit_step(&o,10);
-    assert(o.pattern==ORBIT_SPIRAL&&o.rings[0].spin!=0&&o.next_ms<1350u);
+    assert(radius-o.rings[0].radius_mpx==6200);
+    /* Only Sweep before 8 s. */
+    o.time_ms=7000;
+    for(int i=0;i<12;i++){o.count=0;o.next_ms=1;o.spawn_ms=0;orbit_step(&o,1);assert(o.pattern==ORBIT_SWEEP);}
+    /* After 32 s every pattern is mixed in short runs of 2-4, never the same twice in a row. */
+    o.time_ms=45000;unsigned mixed=0;int prev=-1,len=0,runs=0;
+    for(int i=0;i<400;i++){
+        o.count=0;o.next_ms=1;o.spawn_ms=0;o.time_ms=45000;orbit_step(&o,1);
+        mixed|=1u<<(unsigned)o.pattern;
+        if(o.step==1){if(prev>=0){assert(len>=2&&len<=4);++runs;}assert(o.pattern!=prev);prev=o.pattern;len=0;}
+        ++len;
+        assert(o.rings[0].half>=80&&o.next_ms<1250u);
+        if(o.pattern==ORBIT_BURST)assert(o.next_ms==1250u-45u*5u-120u);
+    }
+    assert(mixed==31u&&runs>80);
     radius=o.rings[0].radius_mpx;
     orbit_step(&o,100);
-    assert(radius-o.rings[0].radius_mpx==8000);
-    o.count=0;o.wave=16;o.next_ms=1;o.spawn_ms=0;o.time_ms=60000;
-    orbit_step(&o,10);
-    assert(o.pattern==ORBIT_BURST&&o.next_ms==950u);
+    assert(radius-o.rings[0].radius_mpx==8900);
     /* A seeded practice run cycles through every non-rush pattern. */
     orbit_init(&o,42,ORBIT_ZEN,0);unsigned seen=0;
     for(int i=0;i<300;i++){orbit_step(&o,100);seen|=1u<<(unsigned)o.pattern;}
