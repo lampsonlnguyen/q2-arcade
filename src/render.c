@@ -285,52 +285,177 @@ static void battleship(u32*d,unsigned s,const ArcadeApp*a){
     if(g->last_result>0&&g->last_result<4)
         text(d,s,SCREEN_W/2,290,20,results[g->last_result],T->ink,CAPTION,MID);
 }
-static void mine_icon(u32*d,unsigned s,int cx,int cy,u32 ink){
-    /* Spiked mine with a white glint, readable at one board cell. */
-    stroke(d,s,cx-7,cy,cx+7,cy,ink,2);
-    stroke(d,s,cx,cy-7,cx,cy+7,ink,2);
-    stroke(d,s,cx-5,cy-5,cx+5,cy+5,ink,2);
-    stroke(d,s,cx-5,cy+5,cx+5,cy-5,ink,2);
-    disc(d,s,cx,cy,6,ink);
-    disc(d,s,cx-2,cy-2,2,ink==0x222222?0xeeeeec:0x222222);
+/* Minesweeper in the Windows XP look: a grey window with bevels, red LED
+ * counters, the face button and the classic number colours. */
+enum { XP_FACE=0xc0c0c0, XP_LIGHT=0xffffff, XP_SHADOW=0x808080, XP_INK=0x000000 };
+static void bevel(u32*d,unsigned s,int x,int y,int w,int h,int t,u32 top,u32 bottom){
+    for(int i=0;i<t;i++){
+        fill(d,s,x+i,y+i,w-2*i,1,top);fill(d,s,x+i,y+i,1,h-2*i,top);
+        fill(d,s,x+i,y+h-1-i,w-2*i,1,bottom);fill(d,s,x+w-1-i,y+i+1,1,h-2*i-1,bottom);
+    }
 }
-static void flag_icon(u32*d,unsigned s,int x,int y,u32 ink){
-    fill(d,s,x+7,y+5,2,15,ink);
-    fill(d,s,x+9,y+5,9,5,0xe83d42);
-    fill(d,s,x+9,y+10,6,3,0xe83d42);
-    fill(d,s,x+5,y+20,7,2,ink);
+static void raised(u32*d,unsigned s,int x,int y,int w,int h,int t){bevel(d,s,x,y,w,h,t,XP_LIGHT,XP_SHADOW);}
+static void sunken(u32*d,unsigned s,int x,int y,int w,int h,int t){bevel(d,s,x,y,w,h,t,XP_SHADOW,XP_LIGHT);}
+/* One seven-segment digit, 11x21; '-' lights the middle bar only. */
+static void led_digit(u32*d,unsigned s,int x,int y,char c){
+    static const unsigned char segs[10]={0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f};
+    unsigned on=c=='-'?0x40u:c>='0'&&c<='9'?segs[c-'0']:0u;
+    enum{W=11,H=21};
+    for(int k=0;k<7;k++){
+        u32 col=on&(1u<<k)?0xff0000:0x260000;
+        switch(k){
+        case 0:fill(d,s,x+2,y,W-4,2,col);break;                  /* top */
+        case 3:fill(d,s,x+2,y+H-2,W-4,2,col);break;              /* bottom */
+        case 6:fill(d,s,x+2,y+H/2-1,W-4,2,col);break;            /* middle */
+        case 5:fill(d,s,x,y+2,2,H/2-3,col);break;                /* top left */
+        case 1:fill(d,s,x+W-2,y+2,2,H/2-3,col);break;            /* top right */
+        case 4:fill(d,s,x,y+H/2+1,2,H/2-2,col);break;            /* bottom left */
+        case 2:fill(d,s,x+W-2,y+H/2+1,2,H/2-2,col);break;        /* bottom right */
+        }
+    }
+}
+static void led(u32*d,unsigned s,int x,int y,int value){
+    char str[3];
+    if(value>999)value=999;
+    if(value<-99)value=-99;
+    int v=value<0?-value:value;
+    str[0]=value<0?'-':(char)('0'+v/100);str[1]=(char)('0'+v/10%10);str[2]=(char)('0'+v%10);
+    sunken(d,s,x,y,41,25,1);
+    fill(d,s,x+1,y+1,39,23,0x000000);
+    for(int i=0;i<3;i++)led_digit(d,s,x+2+i*13,y+2,str[i]);
+}
+/* The face: smiling, cool in sunglasses after a win, crossed out after a mine. */
+static void smiley(u32*d,unsigned s,int x,int y,int mood){
+    raised(d,s,x,y,MS_FACE,MS_FACE,2);
+    fill(d,s,x+2,y+2,MS_FACE-4,MS_FACE-4,XP_FACE);
+    int cx=x+MS_FACE/2,cy=y+MS_FACE/2;
+    disc(d,s,cx,cy,9,XP_INK);disc(d,s,cx,cy,8,0xffff00);
+    if(mood==1){ /* sunglasses */
+        fill(d,s,cx-7,cy-3,14,1,XP_INK);
+        fill(d,s,cx-6,cy-3,5,3,XP_INK);fill(d,s,cx+1,cy-3,5,3,XP_INK);
+        fill(d,s,cx-8,cy-4,2,1,XP_INK);fill(d,s,cx+6,cy-4,2,1,XP_INK);
+    }else if(mood==2){ /* crossed eyes */
+        for(int i=-1;i<=1;i++){fill(d,s,cx-4+i,cy-3+i,1,1,XP_INK);fill(d,s,cx-4+i,cy-3-i,1,1,XP_INK);
+                               fill(d,s,cx+3+i,cy-3+i,1,1,XP_INK);fill(d,s,cx+3+i,cy-3-i,1,1,XP_INK);}
+    }else{fill(d,s,cx-4,cy-4,2,2,XP_INK);fill(d,s,cx+2,cy-4,2,2,XP_INK);}
+    if(mood==2){ /* frown */
+        fill(d,s,cx-2,cy+3,5,1,XP_INK);fill(d,s,cx-4,cy+4,2,1,XP_INK);fill(d,s,cx+3,cy+4,2,1,XP_INK);
+        fill(d,s,cx-5,cy+5,1,1,XP_INK);fill(d,s,cx+5,cy+5,1,1,XP_INK);
+    }else{ /* smile */
+        fill(d,s,cx-5,cy+2,1,1,XP_INK);fill(d,s,cx+5,cy+2,1,1,XP_INK);
+        fill(d,s,cx-4,cy+3,2,1,XP_INK);fill(d,s,cx+3,cy+3,2,1,XP_INK);
+        fill(d,s,cx-2,cy+4,5,1,XP_INK);
+    }
+}
+static void mine_icon(u32*d,unsigned s,int cx,int cy,int cell){
+    int r=cell*5/16,spike=r+cell/8+1,diag=spike*7/10;
+    stroke(d,s,cx-spike,cy,cx+spike,cy,XP_INK,1);
+    stroke(d,s,cx,cy-spike,cx,cy+spike,XP_INK,1);
+    stroke(d,s,cx-diag,cy-diag,cx+diag,cy+diag,XP_INK,1);
+    stroke(d,s,cx-diag,cy+diag,cx+diag,cy-diag,XP_INK,1);
+    disc(d,s,cx,cy,r,XP_INK);
+    int g=cell>20?3:2;
+    fill(d,s,cx-r/2-1,cy-r/2-1,g,g,XP_LIGHT);
+}
+static void flag_icon(u32*d,unsigned s,int x,int y,int cell){
+    int cx=x+cell/2+1,top=y+cell*3/16,h=cell*6/16+1,pole=y+cell*12/16;
+    int w=cell*6/16;
+    for(int i=0;i<h;i++){ /* a red pennant pointing left */
+        int half=h/2,len=w*(i<=half?i:h-1-i)/(half?half:1);
+        fill(d,s,cx-len,top+i,len+1,1,0xff0000);
+    }
+    fill(d,s,cx,top,1,pole-top,XP_INK);
+    fill(d,s,cx-cell/8,pole,cell/4+1,1,XP_INK);
+    fill(d,s,cx-cell/4,pole+1,cell/2+1,cell>20?2:1,XP_INK);
+}
+static void mark_icon(u32*d,unsigned s,int x,int y,int cell){
+    if(cell>20)face_text(d,s,&bold18,x+cell/2,y,cell,"?",XP_INK,MID,0);
+    else{face_text(d,s,&sans14,x+cell/2,y,cell,"?",XP_INK,MID,0);
+         face_text(d,s,&sans14,x+cell/2+1,y,cell,"?",XP_INK,MID,0);}
+}
+static void mines_chooser(u32*d,unsigned s,const ArcadeApp*a){
+    static const char *const names[MS_LEVELS]={"Beginner","Intermediate","Expert"};
+    static const char *const sizes[MS_LEVELS]={"9 x 9, 10 mines","16 x 16, 40 mines","30 x 16, 99 mines"};
+    int x=MS_CHOOSER_X,y=MS_CHOOSER_Y,w=SCREEN_W-2*MS_CHOOSER_X;
+    int h=MS_CHOOSER_HEAD+MS_LEVELS*MS_CHOOSER_ROW+28;
+    fill(d,s,x+3,y+3,w,h,0x404040);                     /* drop shadow */
+    fill(d,s,x,y,w,h,0x0054e3);                         /* Luna frame */
+    for(int i=0;i<MS_CHOOSER_HEAD;i++)                  /* title bar */
+        fill(d,s,x,y+i,w,1,i<MS_CHOOSER_HEAD/2?0x0a5fe8-0x000300*(unsigned)(MS_CHOOSER_HEAD/2-i):0x0058e6);
+    text(d,s,x+10,y+5,20,"Game Level",XP_LIGHT,ROW,LEFT);
+    fill(d,s,x+3,y+MS_CHOOSER_HEAD,w-6,h-MS_CHOOSER_HEAD-3,0xece9d8);
+    for(int i=0;i<MS_LEVELS;i++){
+        int ry=y+MS_CHOOSER_HEAD+i*MS_CHOOSER_ROW,on=i==a->mines_level;
+        u32 ink=on?XP_LIGHT:XP_INK,quiet=on?0xdce6f8:0x555555;
+        if(on)fill(d,s,x+6,ry+3,w-12,MS_CHOOSER_ROW-4,0x316ac5);
+        /* a radio button */
+        disc(d,s,x+20,ry+MS_CHOOSER_ROW/2+1,6,on?XP_LIGHT:0x7f9db9);
+        disc(d,s,x+20,ry+MS_CHOOSER_ROW/2+1,5,XP_LIGHT);
+        if(on)disc(d,s,x+20,ry+MS_CHOOSER_ROW/2+1,2,0x21a121);
+        text(d,s,x+34,ry+2,20,names[i],ink,ROW,LEFT);
+        text(d,s,x+34,ry+21,16,sizes[i],quiet,CAPTION,LEFT);
+        unsigned best=a->best_mines[i];
+        char str[16];int n=0;
+        if(best){const char*v=digits(best);while(*v&&n<10)str[n++]=*v++;str[n++]='s';}
+        else{str[n++]='-';str[n++]='-';}
+        str[n]=0;
+        text(d,s,x+w-14,ry+2,20,"Best",quiet,CAPTION,RIGHT);
+        text(d,s,x+w-14,ry+19,20,str,ink,ROW,RIGHT);
+    }
+    text(d,s,SCREEN_W/2,y+h-27,22,"Wheel to choose, Centre to start",0x333333,CAPTION,MID);
 }
 static void minesweeper(u32*d,unsigned s,const ArcadeApp*a){
     const Q2Mini*g=&a->mini;
-    static const u32 counts[9]={0,0x4a90d9,0x4bc785,0xe86666,
-        0x2a4a8a,0x8c2f2f,0x13838d,0,0x949294};
-    u32 art=T->light?0x222222:0xd8d8d8; /* a mine's and a flag pole's, on a cell at rest */
+    static const u32 counts[9]={0,0x0000ff,0x008000,0xff0000,0x000080,0x800000,0x008080,0x000000,0x808080};
+    MinesLayout l=app_mines_layout(a);
+    int bar_h=arcade_bar_h(T),c=l.cell,lost=g->finished&&!g->won;
+    fill(d,s,0,bar_h,SCREEN_W,SCREEN_H-bar_h,XP_FACE);
     bar(d,s,"Minesweeper");
-    score(d,s,MS_BOARD_X,"Mines",(unsigned)(g->mine_total-g->flags_placed),LEFT);
-    score(d,s,MS_BOARD_X+MINI_MS_COLS*MS_CELL,"Time",g->elapsed_s,RIGHT);
-    fill(d,s,MS_BOARD_X-1,MS_BOARD_Y-1,
-         MINI_MS_COLS*MS_CELL+2,MINI_MS_ROWS*MS_CELL+2,T->line);
-    for(int row=0;row<MINI_MS_ROWS;row++)for(int col=0;col<MINI_MS_COLS;col++){
-        int x=MS_BOARD_X+col*MS_CELL,y=MS_BOARD_Y+row*MS_CELL;
-        int mine=g->mines[row][col],show_mine=g->finished&&!g->won&&mine;
-        int show_flag=g->flagged[row][col]||(g->finished&&g->won&&mine);
-        int hit=g->finished&&!g->won&&mine&&g->cursor==row*MINI_MS_COLS+col;
-        if(g->revealed[row][col]&&!show_mine){
-            fill(d,s,x,y,MS_CELL,MS_CELL,T->page);
-            int n=g->adj[row][col];
-            if(n){
-                char digit[2]={(char)('0'+n),0};
-                face_text(d,s,&bold14,x+MS_CELL/2+1,y,MS_CELL,digit,n==7?T->ink:counts[n],MID,0);
+    /* the window's raised frame, the header and the board's well */
+    raised(d,s,l.head_x-6,bar_h,l.head_w+12,l.y+l.h+3+5-bar_h,3);
+    sunken(d,s,l.head_x,l.head_y,l.head_w,l.head_h,2);
+    led(d,s,l.head_x+5,l.head_y+(l.head_h-25)/2,g->mine_total-g->flags_placed);
+    led(d,s,l.head_x+l.head_w-5-41,l.head_y+(l.head_h-25)/2,(int)g->elapsed_s);
+    smiley(d,s,l.face_x,l.face_y,g->won?1:lost?2:0);
+    sunken(d,s,l.x-3,l.y-3,l.w+6,l.h+6,3);
+    for(int row=0;row<g->rows;row++)for(int vc=0;vc<l.vis;vc++){
+        int col=g->view+vc,i=row*g->cols+col;
+        int x=l.x+vc*c,y=l.y+row*c;
+        int mine=g->mines[row][col],flag=g->flagged[row][col];
+        if(g->revealed[row][col]||(lost&&mine&&flag!=1)||(lost&&flag==1&&!mine)){
+            fill(d,s,x,y,c,c,i==g->boom?0xff0000:XP_FACE);
+            fill(d,s,x,y,c,1,XP_SHADOW);fill(d,s,x,y,1,c,XP_SHADOW);
+            if(mine)mine_icon(d,s,x+c/2,y+c/2,c);
+            else if(flag==1&&lost){ /* a wrong flag: the mine crossed out in red */
+                mine_icon(d,s,x+c/2,y+c/2,c);
+                stroke(d,s,x+3,y+3,x+c-3,y+c-3,0xff0000,c>20?2:1);
+                stroke(d,s,x+3,y+c-3,x+c-3,y+3,0xff0000,c>20?2:1);
+            }else if(g->adj[row][col]){
+                char digit[2]={(char)('0'+g->adj[row][col]),0};
+                face_text(d,s,c>20?&bold14:&bold10,x+c/2+1,y+1,c,digit,counts[g->adj[row][col]],MID,0);
             }
         }else{
-            fill(d,s,x,y,MS_CELL,MS_CELL,hit?0xe83d42:T->rest);
-            if(show_flag)flag_icon(d,s,x,y,art);
-            else if(show_mine)mine_icon(d,s,x+MS_CELL/2,y+MS_CELL/2,hit?0x222222:art);
+            fill(d,s,x,y,c,c,XP_FACE);
+            raised(d,s,x,y,c,c,2);
+            if(flag==1)flag_icon(d,s,x,y,c);
+            else if(flag==2)mark_icon(d,s,x,y,c);
         }
-        if(g->cursor==row*MINI_MS_COLS+col)
-            border(d,s,x+1,y+1,MS_CELL-2,MS_CELL-2,0xffcf64);
-        border(d,s,x,y,MS_CELL,MS_CELL,T->line);
+        if(i==g->cursor&&!g->ready&&!g->finished){
+            border(d,s,x,y,c,c,XP_INK);
+            border(d,s,x+1,y+1,c-2,c-2,0xffe000);
+            border(d,s,x+2,y+2,c-4,c-4,0xffe000);
+            if(c>20)border(d,s,x+3,y+3,c-6,c-6,XP_INK);
+        }
     }
+    /* Expert scrolls: arrows show more columns either side. */
+    if(g->cols>l.vis){
+        int my=l.y+l.h/2;
+        for(int i=0;i<6;i++){
+            if(g->view>0)fill(d,s,l.x-12+i,my-i,1,2*i+1,XP_INK);
+            if(g->view+l.vis<g->cols)fill(d,s,l.x+l.w+11-i,my-i,1,2*i+1,XP_INK);
+        }
+    }
+    if(g->ready)mines_chooser(d,s,a);
 }
 
 /* The four suit shapes, drawn at one or two framebuffer pixels per cell. */
@@ -628,6 +753,7 @@ void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
             else if(a->mini.outcome==2)heading="CPU Wins";
             else if(a->game==ARCADE_BATTLE)heading="Out of Shots";
             else if(a->game==ARCADE_MINES)heading="Mine Hit";
+            if(a->game==ARCADE_MINES&&a->mini.won)heading=a->mines_record?"New Best Time":"Board Cleared";
         }
         popup(d,s,a,heading,names);
     } else if(a->solitaire_confirm) {

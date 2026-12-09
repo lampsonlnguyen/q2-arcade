@@ -81,8 +81,11 @@ static void test_handheld(void) {
             assert(app_input(&a,"k u 218"));
             assert(a.mini.moves>0);
         } else {
+            assert(a.mini.ready&&a.mines_level==MS_INTERMEDIATE);
+            assert(app_input(&a,"k u 218")&&app_input(&a,"k u 218"));
             assert(app_animated(&a));
-            assert(app_tick(&a,200));
+            for(int t=0;t<10;t++)assert(app_tick(&a,100));
+            assert(a.mini.elapsed_s==2);
         }
         assert(app_input(&a,"k u 170"));
         assert(a.view==VIEW_PAUSE);
@@ -147,17 +150,47 @@ static void test_music(void){
 
     ArcadeApp m;
     app_init(&m,42,0,0);
-    assert(app_launch(&m,ARCADE_MINES));
+    assert(app_launch(&m,ARCADE_MINES)&&m.mini.ready&&!app_animated(&m));
+    assert(app_input(&m,"k u 218")&&!m.mini.ready&&m.mini.level==MS_BEGINNER);
+    MinesLayout l=app_mines_layout(&m);
+    char c00[40],c01[40];
+    snprintf(c00,sizeof c00,"t u %d %d",l.x+5,l.y+5);
+    snprintf(c01,sizeof c01,"t u %d %d",l.x+l.cell+5,l.y+5);
     m.music=1;m.now=1000;
     assert(!app_input(&m,"t d 80 70"));
     m.now=1500;
-    assert(app_input(&m,"t u 80 70")&&m.mini.flagged[0][0]&&!m.mini.revealed[0][0]);
+    assert(app_input(&m,c00)&&m.mini.flagged[0][0]&&!m.mini.revealed[0][0]);
     m.now=2000;assert(!app_input(&m,"t d 80 70"));
-    m.now=2100;assert(!app_input(&m,"t u 80 70")&&m.mini.flagged[0][0]); /* a tap: a flag isn't revealed */
+    m.now=2100;assert(!app_input(&m,c00)&&m.mini.flagged[0][0]); /* a tap: a flag isn't revealed */
     m.now=3000;assert(!app_input(&m,"t d 80 70"));
-    m.now=3500;assert(app_input(&m,"t u 80 70")&&!m.mini.flagged[0][0]);
+    m.now=3500;assert(app_input(&m,c00)&&m.mini.flagged[0][0]==2); /* a question mark */
     m.music=0;m.now=4000;assert(!app_input(&m,"t d 105 70"));
-    m.now=5000;assert(app_input(&m,"t u 105 70")&&m.mini.revealed[0][1]); /* off: a long press reveals */
+    m.now=5000;assert(app_input(&m,c01)&&m.mini.revealed[0][1]&&app_animated(&m)); /* off: a long press reveals */
+    /* The face starts a new game at the same level; the bar returns. */
+    char face[40];snprintf(face,sizeof face,"t u %d %d",l.face_x+MS_FACE/2,l.face_y+MS_FACE/2);
+    assert(app_input(&m,face)&&!m.mini.started&&!m.mini.ready&&m.view==VIEW_PLAY);
+    /* A finished board stays on screen until Centre opens Restart/Games. */
+    assert(app_input(&m,"k u 218")&&m.mini.started);
+    for(int i=0;i<81;i++)if(m.mini.mines[i/9][i%9]){m.mini.cursor=i;break;}
+    assert(app_input(&m,"k u 218")&&m.mini.finished&&m.view==VIEW_PLAY&&!app_animated(&m));
+    assert(app_input(&m,"k u 218")&&m.view==VIEW_OVER);
+    assert(app_input(&m,"k u 218")&&m.view==VIEW_PLAY&&!m.mini.ready&&!m.mini.started);
+    /* A win records the level's best time. */
+    assert(app_input(&m,"k u 218"));
+    m.mini.elapsed_s=33;
+    for(int i=0;i<81;i++)if(!m.mini.mines[i/9][i%9]&&!m.mini.revealed[i/9][i%9]){m.mini.cursor=i;(void)app_input(&m,"k u 218");}
+    assert(m.mini.won&&m.best_mines[MS_BEGINNER]==33&&m.mines_record&&m.dirty);
+    /* The chooser: the wheel and Left/Right pick a level; a tapped row starts it. */
+    assert(app_launch(&m,ARCADE_MINES)&&m.mini.ready&&m.mines_level==MS_BEGINNER);
+    assert(app_input(&m,"k u 223")&&m.mines_level==MS_INTERMEDIATE&&m.mini.cols==16);
+    assert(app_input(&m,"k u 222")&&m.mines_level==MS_BEGINNER);
+    char row[40];snprintf(row,sizeof row,"t u 187 %d",MS_CHOOSER_Y+MS_CHOOSER_HEAD+2*MS_CHOOSER_ROW+10);
+    assert(app_input(&m,row)&&!m.mini.ready&&m.mini.level==MS_EXPERT&&m.mini.mine_total==99);
+    /* Left/Right step a row; the wheel runs along it. */
+    int cur=m.mini.cursor;
+    assert(app_input(&m,"k u 223")&&m.mini.cursor==cur+30);
+    assert(app_input(&m,"k u 222")&&m.mini.cursor==cur);
+    assert(app_input(&m,"k u 171")&&m.mini.flagged[cur/30][cur%30]==1);
 }
 static void test_solitaire_resume(void) {
     ArcadeApp a;

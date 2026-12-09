@@ -39,6 +39,21 @@ static int popup_row(const ArcadeApp *a,int x,int y) {
     if(x<POP_X||x>=POP_X+POP_W||y<p.top||y>=p.top+p.rows*POP_ROW)return -1;
     return (y-p.top)/POP_ROW;
 }
+MinesLayout app_mines_layout(const ArcadeApp *a) {
+    const Q2Mini *g=&a->mini;
+    MinesLayout l;
+    int big=g->rows>9,bar=arcade_bar_h(&a->theme);
+    l.cell=big?15:24;
+    l.vis=g->cols<MINI_MS_VIEW_COLS?g->cols:MINI_MS_VIEW_COLS;
+    l.w=l.vis*l.cell;l.h=g->rows*l.cell;
+    l.x=(SCREEN_W-l.w)/2;
+    l.head_h=big?28:30;
+    l.head_y=bar+(big?3:8);
+    l.head_x=l.x-3;l.head_w=l.w+6;
+    l.y=l.head_y+l.head_h+(big?3:5)+3;
+    l.face_x=SCREEN_W/2-MS_FACE/2;l.face_y=l.head_y+(l.head_h-MS_FACE)/2;
+    return l;
+}
 static int original_game(const ArcadeApp *a){return a->game>=ARCADE_SUDOKU&&a->game<=ARCADE_SNAKE;}
 static int original_event(ArcadeApp *a,Q2GameAction action,int value,int x,int y){
     int changed=q2_game_input(&a->runner,(Q2GameInput){action,value,x,y});
@@ -89,7 +104,19 @@ static void start(ArcadeApp *a, int game, int restart) {
     } else if (game == ARCADE_PONG) q2_pong_init(&a->pong);
     else if (game == ARCADE_BLOCKS) q2_blocks_init(&a->blocks, next_seed(a));
     else if (game == ARCADE_BREAKOUT) q2_breakout_init(&a->breakout);
+    else if (game == ARCADE_MINES) {
+        mini_init(&a->mini, MINI_MINES, next_seed(a));
+        a->mini.ready=!restart;
+        mini_mines_level(&a->mini,a->mines_level);
+        a->mines_record=0;
+    }
     else mini_init(&a->mini, game - ARCADE_BATTLE, next_seed(a));
+}
+static int mines_choose(ArcadeApp *a,int dir){
+    a->mines_level=(a->mines_level+MS_LEVELS+dir)%MS_LEVELS;
+    mini_mines_level(&a->mini,a->mines_level);
+    a->dirty=1; /* the level is remembered for next time */
+    return 1;
 }
 int app_launch(ArcadeApp *a,int game){
     if(game<ARCADE_SUDOKU||game>=ARCADE_GAME_COUNT)return 0;
@@ -99,6 +126,10 @@ int app_launch(ArcadeApp *a,int game){
     return 1;
 }
 static void save_best(ArcadeApp *a) {
+    if(a->game==ARCADE_MINES&&a->mini.won&&a->mini.level>=0&&a->mini.level<MS_LEVELS){
+        unsigned *best=&a->best_mines[a->mini.level];
+        if(!*best||a->mini.elapsed_s<*best){*best=a->mini.elapsed_s;a->dirty=1;a->mines_record=1;}
+    }
     if(a->game==ARCADE_ORBIT && a->orbit.mode!=ORBIT_ZEN &&
        a->orbit.time_ms>a->best_orbit[a->orbit.mode]){
         a->best_orbit[a->orbit.mode]=a->orbit.time_ms;a->dirty=1;
@@ -111,6 +142,12 @@ static void save_best(ArcadeApp *a) {
     }
 }
 static void finish(ArcadeApp *a) {
+    /* Like Windows, a finished board stays in view with its face; Centre or
+     * a tap then opens Restart/Games, and the face starts a new game. */
+    if(a->game==ARCADE_MINES){
+        if(a->mini.finished&&!a->mines_record&&a->mini.won)save_best(a);
+        return;
+    }
     if ((a->game == ARCADE_BLOCKS && a->blocks.game_over) ||
         (a->game == ARCADE_BREAKOUT && a->breakout.game_over) ||
         (a->game >= ARCADE_BATTLE && a->game <= ARCADE_MINES && a->mini.finished)) {
@@ -146,6 +183,12 @@ static int select_option(ArcadeApp *a) {
         finish(a);
     } else if (a->game == ARCADE_BREAKOUT) {
         q2_breakout_launch(&a->breakout);
+    } else if(a->game==ARCADE_MINES){
+        if(a->mini.ready){a->mini.ready=0;return 1;}
+        if(a->mini.finished){a->view=VIEW_OVER;a->option=0;return 1;}
+        int acted=mini_select(&a->mini);
+        finish(a);
+        return acted;
     } else if (a->game >= ARCADE_BATTLE && a->game <= ARCADE_MINES) {
         (void)mini_select(&a->mini);
         finish(a);
@@ -172,6 +215,14 @@ static int wheel(ArcadeApp *a, int movement) {
             return 0;
         }
         orbit_move(&a->orbit,movement,a->theme.wheel_percent);return 1;
+    }
+    if(a->view==VIEW_PLAY&&a->game==ARCADE_MINES&&a->mini.ready){
+        a->wheel_remainder-=movement*a->theme.wheel_percent;
+        if(a->wheel_remainder>=1000||a->wheel_remainder<=-1000){
+            int dir=a->wheel_remainder>0?1:-1;a->wheel_remainder=0;
+            return mines_choose(a,dir);
+        }
+        return 0;
     }
     if(a->view==VIEW_PLAY&&a->game==ARCADE_POOL)return pool_event(a,Q2_GAME_WHEEL,movement,0,0);
     if(a->view==VIEW_PLAY&&original_game(a)&&!a->solitaire_confirm)return original_event(a,Q2_GAME_WHEEL,movement,0,0);
@@ -289,6 +340,13 @@ static int key(ArcadeApp *a, int button) {
         if (button == KEY_LEFT) { q2_pong_move(&a->pong, -14); return 1; }
         if (button == KEY_RIGHT) { q2_pong_move(&a->pong, 14); return 1; }
         if (button == KEY_PLAY) { a->view = VIEW_PAUSE; a->option = 0; return 1; }
+    } else if (a->game == ARCADE_MINES) {
+        int dir=button==KEY_LEFT||button==KEY_PREV?-1:button==KEY_RIGHT||button==KEY_NEXT?1:0;
+        if(a->mini.ready)return dir?mines_choose(a,dir):0;
+        /* The wheel runs along the rows; Left/Right step up and down a row. */
+        if(dir)return mini_move_row(&a->mini,dir);
+        if(button == KEY_PLAY)return mini_flag(&a->mini);
+        return 0;
     } else if (a->game >= ARCADE_BATTLE && a->game <= ARCADE_MINES) {
         if(button == KEY_LEFT || button == KEY_PREV)return mini_move(&a->mini,-1);
         if(button == KEY_RIGHT || button == KEY_NEXT)return mini_move(&a->mini,1);
@@ -335,6 +393,30 @@ static int drag(ArcadeApp *a, int x, int y) {
     }
     finish(a);
     return moved;
+}
+/* Minesweeper's taps: the bar returns, the face starts a new game, a level
+ * row in the chooser starts it, and a cell is uncovered (a long press with
+ * Music in Games flags it, as Play does). */
+static int mines_touch(ArcadeApp *a,int x,int y){
+    MinesLayout l=app_mines_layout(a);
+    if(y<arcade_bar_h(&a->theme))return key(a,KEY_RETURN);
+    if(a->mini.ready){
+        int row=(y-MS_CHOOSER_Y-MS_CHOOSER_HEAD)/MS_CHOOSER_ROW;
+        if(x<MS_CHOOSER_X||x>=SCREEN_W-MS_CHOOSER_X||y<MS_CHOOSER_Y+MS_CHOOSER_HEAD||row>=MS_LEVELS)return 0;
+        if(row!=a->mines_level){a->mines_level=row;mini_mines_level(&a->mini,row);a->dirty=1;}
+        a->mini.ready=0;
+        return 1;
+    }
+    if(x>=l.face_x-4&&x<l.face_x+MS_FACE+4&&y>=l.face_y-4&&y<l.face_y+MS_FACE+4){
+        start(a,ARCADE_MINES,1);
+        return 1;
+    }
+    if(a->mini.finished){a->view=VIEW_OVER;a->option=0;return 1;}
+    if(x<l.x||x>=l.x+l.w||y<l.y||y>=l.y+l.h)return 0;
+    a->mini.cursor=((y-l.y)/l.cell)*a->mini.cols+a->mini.view+(x-l.x)/l.cell;
+    int acted=a->music&&a->now-a->touch_at>=HOLD_MS?mini_flag(&a->mini):mini_select(&a->mini);
+    finish(a);
+    return acted;
 }
 int app_input(ArcadeApp *a, const char *message) {
     if (!message || !message[0] || message[1] != ' ') return 0;
@@ -387,6 +469,7 @@ int app_input(ArcadeApp *a, const char *message) {
                 if(y>=SOL_BOTTOM)return key(a,KEY_RETURN);
                 return original_event(a,Q2_GAME_TOUCH_UP,0,x,y);
             }
+            if(a->game==ARCADE_MINES)return mines_touch(a,x,y);
             if (y < 48) return key(a, KEY_RETURN);
             if(a->game==ARCADE_ORBIT){
                 if(a->orbit.ready){
@@ -405,14 +488,8 @@ int app_input(ArcadeApp *a, const char *message) {
                 if(a->game==ARCADE_BATTLE) {
                     if(x<56||x>=320||y<69||y>=285)return 0;
                     a->mini.cursor=((y-69)/36)*6+(x-56)/44;
-                } else if(a->game==ARCADE_MINES) {
-                    if(x<MS_BOARD_X||x>=MS_BOARD_X+MINI_MS_COLS*MS_CELL||
-                       y<MS_BOARD_Y||y>=MS_BOARD_Y+MINI_MS_ROWS*MS_CELL)return 0;
-                    a->mini.cursor=((y-MS_BOARD_Y)/MS_CELL)*MINI_MS_COLS+(x-MS_BOARD_X)/MS_CELL;
                 }
-                /* Music in Games: a long press flags, as Play does */
-                int acted=a->music&&a->game==ARCADE_MINES&&a->now-a->touch_at>=HOLD_MS?
-                          mini_flag(&a->mini):mini_select(&a->mini);
+                int acted=mini_select(&a->mini);
                 if(acted)finish(a);
                 return acted;
             }
@@ -435,7 +512,8 @@ int app_animated(const ArcadeApp *a) {
     if(a->game==ARCADE_ORBIT)return a->view==VIEW_PLAY&&!a->orbit.ready&&!a->orbit.ended;
     if(a->game==ARCADE_POOL)return a->view==VIEW_PLAY&&pool_animated(&a->pool);
     if(original_game(a))return a->view==VIEW_PLAY&&original_animated(&a->original);
-    return a->view == VIEW_PLAY && (a->game < ARCADE_BATTLE || a->game == ARCADE_MINES);
+    if(a->game==ARCADE_MINES)return a->view==VIEW_PLAY&&a->mini.started&&!a->mini.finished;
+    return a->view == VIEW_PLAY && a->game < ARCADE_BATTLE;
 }
 int app_tick(ArcadeApp *a, unsigned elapsed_ms) {
     if (!app_animated(a)) return 0;

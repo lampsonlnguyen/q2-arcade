@@ -49,7 +49,9 @@ static unsigned now_ms(void) {
 struct save {
     u32 magic,blocks,breakout,checksum;
     u32 orbit[ORBIT_MODES],orbit_checksum;
+    u32 mines[MS_LEVELS],mines_level,mines_checksum; /* added in 1.9; older files stop before */
 };
+enum { SAVE_ORBIT_END=(4+ORBIT_MODES+1)*4 };
 static struct save saved;
 static void load(void) {
     struct save file={0};
@@ -62,8 +64,14 @@ static void load(void) {
         saved.blocks=file.blocks;saved.breakout=file.breakout;
         u32 check=0x4f524231u;
         for(int i=0;i<ORBIT_MODES;i++)check^=file.orbit[i];
-        if(n==(long)sizeof file && check==file.orbit_checksum)
+        if(n>=(long)SAVE_ORBIT_END && check==file.orbit_checksum)
             for(int i=0;i<ORBIT_MODES;i++)if(file.orbit[i]<=359999100u)saved.orbit[i]=file.orbit[i];
+        u32 mines=0x4d494e45u^file.mines_level;
+        for(int i=0;i<MS_LEVELS;i++)mines^=file.mines[i];
+        if(n==(long)sizeof file && mines==file.mines_checksum && file.mines_level<MS_LEVELS){
+            for(int i=0;i<MS_LEVELS;i++)if(file.mines[i]<=999u)saved.mines[i]=file.mines[i];
+            saved.mines_level=file.mines_level;
+        }
     }
 }
 static void save(void) {
@@ -71,6 +79,8 @@ static void save(void) {
     file.magic=SAVE_MAGIC;file.blocks=app.best_blocks;file.breakout=app.best_breakout;
     file.orbit_checksum=0x4f524231u;
     for(int i=0;i<ORBIT_MODES;i++){file.orbit[i]=app.best_orbit[i];file.orbit_checksum^=file.orbit[i];}
+    file.mines_level=(u32)app.mines_level;file.mines_checksum=0x4d494e45u^file.mines_level;
+    for(int i=0;i<MS_LEVELS;i++){file.mines[i]=app.best_mines[i];file.mines_checksum^=file.mines[i];}
     file.checksum=SAVE_MAGIC^file.blocks^file.breakout^0xa5a55a5au;
     int fd=(int)sc(SYS_OPEN,(long)SAVE_TEMP,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,
                    0644,0,0,0);
@@ -181,6 +191,8 @@ int q2_main(int argc,char **argv) {
     load();
     app_init(&app,now_ms(),saved.blocks,saved.breakout);
     for(int i=0;i<ORBIT_MODES;i++)app.best_orbit[i]=saved.orbit[i];
+    for(int i=0;i<MS_LEVELS;i++)app.best_mines[i]=saved.mines[i];
+    app.mines_level=(int)saved.mines_level;
     if((game==ARCADE_SOLITAIRE || game==ARCADE_MENU) &&
        !load_solitaire(SOL_FILE) && load_solitaire(SOL_FIRMWARE))
         app.solitaire_dirty=1;

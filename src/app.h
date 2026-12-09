@@ -13,7 +13,6 @@
 enum { SCREEN_W = 375, SCREEN_H = 320 };
 /* Q2 Pod's pop-up: a title, then rows of POP_ROW */
 enum { POP_W = 281, POP_X = (SCREEN_W - POP_W) / 2, POP_ROW = 32 };
-enum { MS_CELL = 25, MS_BOARD_X = 75, MS_BOARD_Y = 64 };
 enum { ARCADE_MENU, ARCADE_SUDOKU, ARCADE_BRICKS, ARCADE_SOLITAIRE, ARCADE_SNAKE, ARCADE_PONG, ARCADE_BLOCKS, ARCADE_BREAKOUT,
        ARCADE_BATTLE, ARCADE_MINES, ARCADE_POOL, ARCADE_ORBIT, ARCADE_GAME_COUNT };
 enum { VIEW_SELECT, VIEW_PLAY, VIEW_PAUSE, VIEW_OVER };
@@ -30,6 +29,8 @@ typedef struct {
     Q2Pool pool;
     Q2Orbit orbit;
     unsigned best_orbit[ORBIT_MODES];
+    unsigned best_mines[MS_LEVELS]; /* fastest clear in seconds, 0 for none */
+    int mines_level, mines_record; /* the level last chosen; the last win set a best */
     ArcadeTheme theme;
     int wheel_pixel_remainder;
     unsigned best_blocks, best_breakout, seed, accumulator;
@@ -38,6 +39,13 @@ typedef struct {
     int touch_x, touch_y, dragged; /* the touch's start; dragged: 1 moved, 2 landed */
     unsigned now, touch_at;       /* now: set by the platform before app_input */
 } ArcadeApp;
+/* Minesweeper's Windows-style window: the header with its counters and face
+ * button, and the board's cells (x, y: the first shown cell's corner). */
+typedef struct { int cell, x, y, w, h, vis, head_x, head_y, head_w, head_h, face_x, face_y; } MinesLayout;
+enum { MS_FACE = 26 };
+/* The level chooser shown before play: its box, title and rows. */
+enum { MS_CHOOSER_X = 52, MS_CHOOSER_Y = 92, MS_CHOOSER_HEAD = 30, MS_CHOOSER_ROW = 40 };
+MinesLayout app_mines_layout(const ArcadeApp *app);
 int app_launch(ArcadeApp *app,int game);
 int app_menu_visible(const ArcadeApp *app);
 int app_menu_first(const ArcadeApp *app);

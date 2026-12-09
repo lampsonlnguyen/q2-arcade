@@ -35,7 +35,9 @@ The native Q2 Pod launcher contains eleven games. Turn the wheel to scroll and p
 | Tetris | Wheel rotates, Left/Right moves, Play soft-drops, Centre hard-drops | Clear rows |
 | Breakout | Wheel or Left/Right moves paddle, Centre launches | Break all bricks |
 | Battleship | Wheel selects a cell, Centre fires, or tap a cell | Sink four hidden ships (eight segments) in 26 shots |
-| Minesweeper | Wheel, Left/Right, or tap to move the cursor; Centre reveals a cell, Play flags it | Clear the 9×9 board (10 mines) without hitting a mine |
+| Minesweeper | Wheel moves along the rows, Left/Right move up/down a row, or tap a cell; Centre uncovers (or chords a number), Play cycles flag/?; tap the face for a new game | Clear Beginner (9×9, 10), Intermediate (16×16, 40) or Expert (30×16, 99) |
+
+Minesweeper is styled after the Windows XP game: grey bevelled window, red LED mine counter and timer, a face button (cool on a win, crossed out on a mine), classic number colours, flags and question marks. Choose a level when it opens (it is remembered). The first click always opens an area. Centre on an uncovered number whose flags are all placed uncovers its other neighbours (chording). Flags may outnumber mines, so the counter can go negative. A lost board shows every mine, the one you hit in red and wrong flags crossed out; it stays on screen until you press Centre or tap it. Expert scrolls sideways around the cursor. The fastest time for each level is saved.
 
 | Orbit | Wheel selects mode / steers, Centre starts, Left/Right steps | Dodge shrinking rings |
 

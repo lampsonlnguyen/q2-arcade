@@ -31,13 +31,28 @@ static void game_art(void) {
     app.game=ARCADE_MINES;
     mini_init(&app.mini,MINI_MINES,12);
     app_render(&app,frame,SCREEN_H);
-    assert(count_color(app.theme.rest)>10000); /* unrevealed cells */
+    assert(count_color(0xc0c0c0)>40000); /* the Windows grey */
+    assert(count_color(0xffffff)>2000&&count_color(0x808080)>2000); /* raised cells */
+    assert(count_color(0xff0000)>40&&count_color(0xffff00)>100); /* LEDs and the face */
+    int red=count_color(0xff0000);
     app.mini.flagged[0][0]=1;
     app_render(&app,frame,SCREEN_H);
-    assert(count_color(0xe83d42)>25); /* flag */
+    assert(count_color(0xff0000)>red+15); /* a flag */
     (void)mini_select(&app.mini);
     app_render(&app,frame,SCREEN_H);
-    assert(count_color(app.theme.page)>60000); /* uncovered cells are the page */
+    assert(count_color(0x0000ff)>20); /* blue ones */
+    /* Every level's board and counters stay inside the glass in each theme. */
+    for(int classic=0;classic<2;classic++)for(int level=0;level<MS_LEVELS;level++){
+        const char config[]="[IPOD]\nTHEME=1\n";
+        if(classic)arcade_theme_read(&app.theme,config,sizeof config-1,0,0,0);
+        else arcade_theme_read(&app.theme,0,0,0,0,0);
+        mini_mines_level(&app.mini,level);
+        MinesLayout l=app_mines_layout(&app);
+        int xs[]={l.x,l.x+l.w-1,l.head_x+5,l.head_x+l.head_w-6},ys[]={l.y,l.y+l.h-1,l.head_y,l.head_y+l.head_h-1};
+        for(int i=0;i<4;i++)for(int j=0;j<2;j++)
+            assert(q2_game_ui_safe_point(SCREEN_W,SCREEN_H,xs[i],ys[i<2?j:2+j]));
+        assert(l.head_y>=arcade_bar_h(&app.theme)&&arcade_classic(&app.theme)==classic);
+    }
 }
 static void solitaire_screen_margins(void) {
     ArcadeApp app;
