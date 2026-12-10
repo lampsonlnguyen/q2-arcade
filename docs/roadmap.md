@@ -8,7 +8,7 @@ Use the upstream [Rockbox plugin catalog](https://github.com/Rockbox/rockbox/blo
 
 ## Existing collection — preserve
 
-The README documents Sudoku, circular Bricks, Solitaire, Snake, Pong, Tetris, Breakout, Battleship, Minesweeper, 8-Ball Pool and Orbit. Preserve these eleven games, settings, input behavior and existing saves. A documented game is not necessarily equivalent to every Rockbox variant; compare rules and features before declaring an upstream entry covered.
+The README documents Sudoku, circular Bricks, Solitaire, Snake, Pong, Tetris, Breakout, Battleship, Minesweeper, 8-Ball Pool, Orbit and Diamond Says. Diamond Says is an integrated port of the standalone game. Preserve these twelve games, settings, input behavior and existing saves. A documented game is not necessarily equivalent to every Rockbox variant; compare rules and features before declaring an upstream entry covered.
 
 ## Catalog deduplication — excluded from new development
 

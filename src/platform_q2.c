@@ -15,7 +15,8 @@ __asm__(".text\n.set noreorder\n.globl sc\nsc:\n"
         "lw $4, 0($29)\naddiu $5, $29, 4\nli $8, -8\nand $29, $29, $8\n"
         "addiu $29, $29, -32\njal q2_main\nnop\nmove $4, $2\nli $2, 4246\nsyscall\n1: b 1b\nnop\n.set reorder\n");
 
-enum { SYS_READ=4003,SYS_WRITE=4004,SYS_OPEN=4005,SYS_CLOSE=4006,
+enum { SYS_FORK=4002,SYS_EXECVE=4011,SYS_WAIT4=4114,
+       SYS_READ=4003,SYS_WRITE=4004,SYS_OPEN=4005,SYS_CLOSE=4006,
        SYS_UNLINK=4010,SYS_RENAME=4038,SYS_IOCTL=4054,SYS_MMAP=4090,
        SYS_MUNMAP=4091,SYS_FSYNC=4118,SYS_BIND=4169,SYS_RECV=4175,
        SYS_SOCKET=4183,SYS_POLL=4188,SYS_CLOCK_GETTIME=4263,
@@ -25,6 +26,8 @@ enum { SYS_READ=4003,SYS_WRITE=4004,SYS_OPEN=4005,SYS_CLOSE=4006,
 #define INPUT_SOCKET "/tmp/q2-arcade.input.sock"
 #define SAVE_FILE "/mnt/mmc/.arcade/highscores"
 #define SAVE_TEMP "/mnt/mmc/.arcade/highscores.new"
+#define DIAMOND_FILE "/mnt/mmc/.arcade/diamond-says.best"
+#define DIAMOND_LEGACY "/mnt/mmc/.diamond-says/best"
 #define SOL_FILE "/mnt/mmc/.arcade/solitaire"
 #define SOL_TEMP "/mnt/mmc/.arcade/solitaire.new"
 #define SOL_FIRMWARE "/mnt/data/ringnav-solitaire"
@@ -103,16 +106,65 @@ static int load_solitaire(const char *path) {
     app.solitaire=file;
     return 1;
 }
-static void save_solitaire(void) {
-    int fd=(int)sc(SYS_OPEN,(long)SOL_TEMP,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0644,0,0,0);
-    if(fd<0)return;
-    int good=sc(SYS_WRITE,fd,(long)&app.solitaire,sizeof app.solitaire,0,0,0)==(long)sizeof app.solitaire &&
+static int write_save(const char *path,const char *temp,const void *data,unsigned size) {
+    int fd=(int)sc(SYS_OPEN,(long)temp,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0644,0,0,0);
+    if(fd<0)return 0;
+    int good=sc(SYS_WRITE,fd,(long)data,size,0,0,0)==(long)size &&
              sc(SYS_FSYNC,fd,0,0,0,0,0)==0;
     if(sc(SYS_CLOSE,fd,0,0,0,0,0))good=0;
-    if(good && !sc(SYS_RENAME,(long)SOL_TEMP,(long)SOL_FILE,0,0,0,0))
+    if(good && !sc(SYS_RENAME,(long)temp,(long)path,0,0,0,0))return 1;
+    sc(SYS_UNLINK,(long)temp,0,0,0,0,0);
+    return 0;
+}
+static void save_games(void) {
+    if(app.dirty)save();
+    if(app.solitaire_dirty && write_save(SOL_FILE,SOL_TEMP,&app.solitaire,sizeof app.solitaire))
         app.solitaire_dirty=0;
-    else
-        sc(SYS_UNLINK,(long)SOL_TEMP,0,0,0,0,0);
+    if(app.diamond.save_pending &&
+       write_save(DIAMOND_FILE,DIAMOND_FILE ".new",&app.diamond.best,sizeof app.diamond.best))
+        app.diamond.save_pending=0;
+}
+/* Small optional Q2 MCU click effect. A short-lived child runs the firmware's
+ * buzzer command; failures are silent and must never prevent the game from running.
+ * Prefer calling cmd_mcu directly rather than through a shell on every pad.
+ */
+static int sound_child = -1;
+static void sound_poll(void)
+{
+    if (sound_child > 0) {
+        long status = 0;
+        long done = sc(SYS_WAIT4, sound_child, (long)&status, 1, 0, 0, 0);
+        if (done == sound_child || done < 0)
+            sound_child = -1;
+    }
+}
+static void sound_play(int event)
+{
+    (void)event;
+    sound_poll();
+    if (sound_child > 0)
+        return;
+    long child = sc(SYS_FORK, 0, 0, 0, 0, 0, 0);
+    if (child == 0) {
+        char *const argv[] = {"cmd_mcu", "write_str", "buzzer", 0};
+        char *const env[] = {"PATH=/usr/bin:/bin:/usr/sbin:/sbin", 0};
+        sc(SYS_EXECVE, (long)"/usr/bin/cmd_mcu", (long)argv, (long)env, 0, 0, 0);
+        sc(SYS_EXECVE, (long)"/bin/cmd_mcu", (long)argv, (long)env, 0, 0, 0);
+        /* Firmware variants may keep the executable elsewhere on PATH. */
+        char *const fallback[] = {"/bin/sh", "-c", "cmd_mcu write_str buzzer", 0};
+        sc(SYS_EXECVE, (long)fallback[0], (long)fallback, (long)env, 0, 0, 0);
+        sc(4246, 127, 0, 0, 0, 0, 0);
+        for (;;) {}
+    }
+    if (child > 0)
+        sound_child = (int)child;
+}
+
+static void diamond_sound(void) {
+    if(app.diamond.sound_pending){
+        sound_play(app.diamond.sound_event);
+        app.diamond.sound_pending=0;
+    }else sound_poll();
 }
 static int bind_input(void) {
     struct { unsigned short family;char path[108]; }addr={1,INPUT_SOCKET};
@@ -136,11 +188,16 @@ static unsigned read_file(const char *path,char *out,unsigned size) {
     sc(SYS_CLOSE,fd,0,0,0,0,0);
     return used;
 }
+static unsigned diamond_best(const char *path) {
+    u32 best;
+    return read_file(path,(char *)&best,sizeof best)==sizeof best && best<=DS_MAX_SEQUENCE?best:0;
+}
 static void load_theme(char **env) {
     static char config[16384],card[16385]; /* a card theme's 16 KB and one more, to see one too long */
     unsigned n=read_file("/mnt/data/config.ini",config,sizeof config);
     unsigned m=read_file("/mnt/data/q2pod-theme",card,sizeof card);
-    arcade_theme_read(&app.theme,config,n,card,m,arcade_env(env,"Q2_POPUP"));
+    app.popup_env=arcade_env(env,"Q2_POPUP");
+    arcade_theme_read(&app.theme,config,n,card,m,app.popup_env);
 }
 /* q2app's audio=2: the game asks for the sound, and with it the side buttons, unless Music in
  * Games is on; the firmware gives the music back when the game ends. */
@@ -200,6 +257,14 @@ int q2_main(int argc,char **argv) {
     app.music=arcade_music();
     if(!app.music)take_sound();
     if(game!=ARCADE_MENU)app_launch(&app,game);
+    if(game==ARCADE_DIAMOND || game==ARCADE_MENU){
+        app.diamond.best=diamond_best(DIAMOND_FILE);
+        unsigned legacy=diamond_best(DIAMOND_LEGACY);
+        if(legacy>app.diamond.best){
+            app.diamond.best=legacy;
+            app.diamond.save_pending=1;
+        }
+    }
     unsigned visible=front;
     int can_pan=rows>=2*SCREEN_W && (front==0||front==SCREEN_W);
     struct {int fd;short events,revents;} poll_input={input,1,0};
@@ -225,8 +290,8 @@ int q2_main(int argc,char **argv) {
                     app_render(&app,pixels+visible*stride,stride);
                 }
             }
-            if(app.dirty)save();
-            if(app.solitaire_dirty)save_solitaire();
+            diamond_sound();
+            save_games();
             redraw=0;
         }
         animated=app_animated(&app);
@@ -241,10 +306,10 @@ int q2_main(int argc,char **argv) {
             message[n]=0;
             app.now=now_ms();
             if(app_input(&app,message))redraw=1;
+            diamond_sound();
         }
     }
-    if(app.dirty)save();
-    if(app.solitaire_dirty)save_solitaire();
+    save_games();
     if(visible!=front){
         var[5]=front;
         sc(SYS_IOCTL,fb,FB_PAN,(long)var,0,0,0);

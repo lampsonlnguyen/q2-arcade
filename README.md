@@ -1,6 +1,6 @@
 # Q2 Arcade — downloadable game collection for Shanling Q2
 
-Q2 Arcade brings **Sudoku**, **Bricks**, **Solitaire**, **Snake**, **Pong**, **Tetris**, **Breakout**, **Battleship**, **Minesweeper**, **8-Ball Pool**, and **Orbit** to Q2 Pod as one optional SD-card application.
+Q2 Arcade brings **Sudoku**, **Bricks**, **Solitaire**, **Snake**, **Pong**, **Tetris**, **Breakout**, **Battleship**, **Minesweeper**, **8-Ball Pool**, **Orbit**, and **Diamond Says** to Q2 Pod as one optional SD-card application.
 
 The original Pong/Blocks/Breakout gameplay cores and the portable framework are migrated from [`q2-pod/new-builtin-games`](https://github.com/lampsonlnguyen/q2-pod/tree/new-builtin-games). Unlike the original firmware version, these games are self-contained in one MIPS card executable with a launcher, Q2 framebuffer renderer and input-socket client.
 
@@ -27,7 +27,7 @@ If you installed an older build, rename the SD-card folder `.q2-arcade` to `.arc
 
 ### Controls
 
-The native Q2 Pod launcher contains eleven games. Turn the wheel to scroll and press Centre to open a game. The firmware draws the list, status bar, theme and transitions. Touch selection is also supported.
+The native Q2 Pod launcher contains twelve games. Turn the wheel to scroll and press Centre to open a game. The firmware draws the list, status bar, theme and transitions. Touch selection is also supported.
 
 | Game | Controls | Goal |
 | --- | --- | --- |
@@ -40,14 +40,18 @@ The native Q2 Pod launcher contains eleven games. Turn the wheel to scroll and p
 | Breakout | Wheel or Left/Right moves paddle, Centre launches | Break all bricks |
 | Battleship | Wheel selects a cell, Centre fires, or tap a cell | Sink four hidden ships (eight segments) in 26 shots |
 | Minesweeper | Wheel moves along the rows, Left/Right move up/down a row, or tap a cell; Centre uncovers (or chords a number), Play cycles flag/?; tap the face for a new game | Clear Beginner (9×9, 10), Intermediate (16×16, 40) or Expert (30×16, 99) |
+| Orbit | Wheel selects mode / steers, Centre starts, Left/Right steps | Dodge shrinking rings |
+| Diamond Says | Centre starts and selects, wheel changes pads, or tap a pad | Repeat the growing sequence |
+
+[Diamond Says](https://github.com/lampsonlnguyen/q2-simon-says/tree/f6071c8) joins Arcade as game 12. This tribute to DiamondBond keeps the four Q2 colours, thinking cat, themed pop-ups and optional MCU clicks from v1.2.1. Back pauses during play. Choose Continue, Sound or Quit, or press Back again to return to Arcade. On the title or results screen, Back returns directly to Arcade.
+
+Arcade imports a higher standalone best from `.diamond-says/best` and saves it to `.arcade/diamond-says.best`. Keep the standalone folder through the first launch to transfer your score. The game runs entirely inside Arcade.
 
 Minesweeper is styled after the Windows XP game: grey bevelled window, red LED mine counter and timer, a face button (cool on a win, crossed out on a mine), classic number colours, flags and question marks. Choose a level when it opens (it is remembered). The first click always opens an area. Centre on an uncovered number whose flags are all placed uncovers its other neighbours (chording). Flags may outnumber mines, so the counter can go negative. A lost board shows every mine, the one you hit in red and wrong flags crossed out; it stays on screen until you press Centre or tap it. Expert scrolls sideways around the cursor. The fastest time for each level is saved.
 
-| Orbit | Wheel selects mode / steers, Centre starts, Left/Right steps | Dodge shrinking rings |
-
 Orbit is an original circular survival game with four modes: Orbit (classic), Hexagon, Chaos (faster and narrower gaps), and Zen (collision-free practice). Choose a mode with the wheel, then press Centre to start. Rotate clockwise or counterclockwise to stay inside the gaps. Sweep, Zigzag, Twin Gates, Spiral and Rush sequences vary the pace and steering challenge. In competitive modes a new pattern unlocks every 8 seconds, and play switches between them in short runs of 2–4 rings in a random order. Later on, Twin Gates and Spiral rings rotate in alternating directions and Sweep gaps drift back against you. Gaps narrow and speed keeps rising throughout. A streak counter and pulse reward successful dodges. Zen removes collisions and Rush sequences. Return pauses; Restart immediately retries the selected mode. Best survival times are saved for the three competitive modes. Existing Blocks and Breakout scores are preserved when upgrading. Orbit uses Arcade's existing Music in Games option; no dedicated soundtrack is included.
 
-Press Return/Back while playing to open the common pause menu. The games
+In the other games, press Return/Back while playing to open the common pause menu. The games
 use compact, original C graphics and game rules; no proprietary handheld
 LCD game ROMs or artwork are included.
 

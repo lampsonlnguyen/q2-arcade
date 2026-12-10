@@ -19,7 +19,28 @@ static int count_color(uint32_t color) {
         n+=(frame[i]&0xffffffu)==color;
     return n;
 }
+static void diamond_game(void) {
+    ArcadeApp a;
+    app_init(&a,88,0,0);
+    a.selection=11;
+    app_render(&a,frame,SCREEN_H);
+    assert(app_input(&a,"k u 218") && a.game==ARCADE_DIAMOND);
+    assert(app_input(&a,"k d 218"));
+    for(int i=0;i<150 && a.diamond.phase!=DS_INPUT;i++)app_tick(&a,17);
+    assert(a.diamond.phase==DS_INPUT);
+    app_render(&a,frame,SCREEN_H);
+    assert(pixel(60,70)==0xf07820);
+    const char *pads[]={"t d 107 96","t d 267 96","t d 267 207","t d 107 207"};
+    assert(app_input(&a,pads[a.diamond.sequence[0]]));
+    assert(a.diamond.best==1 && a.diamond.save_pending && a.diamond.sound_pending);
+    assert(app_input(&a,"k d 170") && !app_tick(&a,100));
+    assert(!app_input(&a,"k u 170"));
+    assert(app_input(&a,"k d 170") && a.view==VIEW_SELECT);
+    assert(!app_input(&a,"k u 170") && !a.quit);
+    assert(app_input(&a,"k u 218") && a.diamond.best==1 && a.diamond.phase==DS_READY);
+}
 static void game_art(void) {
+    diamond_game();
     ArcadeApp app;
     app_init(&app,88,0,0);
     app.view=VIEW_PLAY;

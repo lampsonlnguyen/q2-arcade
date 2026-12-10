@@ -7,7 +7,7 @@ static const struct {const char *uri,*title;int game;} games[]={
     {"pong","Pong",ARCADE_PONG},{"tetris","Tetris",ARCADE_BLOCKS},
     {"breakout","Breakout",ARCADE_BREAKOUT},{"battleship","Battleship",ARCADE_BATTLE},
     {"minesweeper","Minesweeper",ARCADE_MINES},{"pool","8-Ball Pool",ARCADE_POOL},
-    {"orbit","Orbit",ARCADE_ORBIT}
+    {"orbit","Orbit",ARCADE_ORBIT},{"diamond-says","Diamond Says",ARCADE_DIAMOND}
 };
 static int eq(const char *a,const char *b){
     if(!a||!b)return 0;

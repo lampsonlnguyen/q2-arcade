@@ -95,6 +95,11 @@ static void start(ArcadeApp *a, int game, int restart) {
                 a->solitaire_dirty=1;
             }
         }
+    } else if(game==ARCADE_DIAMOND){
+        diamond_init(&a->diamond,a->diamond.best);
+        a->diamond.rng=next_seed(a);
+        a->diamond.dark_mode=!a->theme.light;
+        diamond_theme(&a->diamond,a->popup_env);
     } else if(game==ARCADE_ORBIT){
         orbit_init(&a->orbit,next_seed(a),restart?a->orbit.mode:ORBIT_CLASSIC,!restart);
     } else if(game==ARCADE_POOL){
@@ -420,6 +425,21 @@ static int mines_touch(ArcadeApp *a,int x,int y){
 }
 int app_input(ArcadeApp *a, const char *message) {
     if (!message || !message[0] || message[1] != ' ') return 0;
+    if(a->game==ARCADE_DIAMOND){
+        if(a->view==VIEW_PLAY){
+            int changed=diamond_input(&a->diamond,message);
+            if(a->diamond.quit){
+                if(a->native_menu)a->quit=1;
+                else a->view=VIEW_SELECT;
+            }
+            return changed;
+        }
+        /* Quit acts on press. Keep the release out of the launcher. */
+        if(a->diamond.quit && (message[0]=='k'||message[0]=='t')){
+            a->diamond.quit=0;
+            if(message[2]=='u')return 0;
+        }
+    }
     if (message[0] == 'w') {
         const char *p = message + 2;
         int movement = number(&p);
@@ -509,6 +529,7 @@ int app_input(ArcadeApp *a, const char *message) {
     return 0;
 }
 int app_animated(const ArcadeApp *a) {
+    if(a->game==ARCADE_DIAMOND)return a->view==VIEW_PLAY&&diamond_animated(&a->diamond);
     if(a->game==ARCADE_ORBIT)return a->view==VIEW_PLAY&&!a->orbit.ready&&!a->orbit.ended;
     if(a->game==ARCADE_POOL)return a->view==VIEW_PLAY&&pool_animated(&a->pool);
     if(original_game(a))return a->view==VIEW_PLAY&&original_animated(&a->original);
@@ -517,6 +538,7 @@ int app_animated(const ArcadeApp *a) {
 }
 int app_tick(ArcadeApp *a, unsigned elapsed_ms) {
     if (!app_animated(a)) return 0;
+    if(a->game==ARCADE_DIAMOND){diamond_tick(&a->diamond,elapsed_ms);return 1;}
     if(a->game==ARCADE_ORBIT){
         orbit_step(&a->orbit,elapsed_ms);
         if(a->orbit.ended){save_best(a);a->view=VIEW_OVER;a->option=0;}

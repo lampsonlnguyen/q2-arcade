@@ -155,7 +155,7 @@ static void popup(u32 *d,unsigned s,const ArcadeApp *a,const char *title,const c
 /* The in-app list, the firmware's own page when it starts Arcade: its rows, and its chosen row. */
 static void menu(u32*d,unsigned s,const ArcadeApp *a) {
     static const char*const names[]={"Sudoku","Bricks","Solitaire","Snake","Pong","Tetris","Breakout",
-        "Battleship","Minesweeper","8-Ball Pool","Orbit"};
+        "Battleship","Minesweeper","8-Ball Pool","Orbit","Diamond Says"};
     int first=app_menu_first(a),h=arcade_row_h(T);
     bar(d,s,"Arcade");
     for(int row=0;row<app_menu_visible(a)&&first+row<ARCADE_GAME_COUNT-ARCADE_SUDOKU;row++){
@@ -727,6 +727,10 @@ static void orbit_render(u32*d,unsigned s,const ArcadeApp*a){
     }
 }
 void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
+    if(a->view==VIEW_PLAY && a->game==ARCADE_DIAMOND){
+        diamond_render(&a->diamond,d,s);
+        return;
+    }
     T=&a->theme;
     dimmed=app_popup(a).rows>0;
     fill(d,s,0,0,SCREEN_W,SCREEN_H,T->page);
