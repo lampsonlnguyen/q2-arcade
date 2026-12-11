@@ -28,11 +28,14 @@ enum { SYS_FORK=4002,SYS_EXECVE=4011,SYS_WAIT4=4114,
 #define SAVE_TEMP "/mnt/mmc/.arcade/highscores.new"
 #define DIAMOND_FILE "/mnt/mmc/.arcade/diamond-says.best"
 #define DIAMOND_LEGACY "/mnt/mmc/.diamond-says/best"
+#define CRUSH_BEST "/mnt/mmc/.arcade/diamond-crush.best"
+#define CRUSH_AUDIO "/mnt/mmc/.arcade/diamond-crush/audio-worker"
 #define SOL_FILE "/mnt/mmc/.arcade/solitaire"
 #define SOL_TEMP "/mnt/mmc/.arcade/solitaire.new"
 #define SOL_FIRMWARE "/mnt/data/ringnav-solitaire"
 #define SAVE_MAGIC 0x51324143u
 static ArcadeApp app;
+static u32 crush_saved_best;
 
 void *memset(void *dest,int value,__SIZE_TYPE__ length) {
     unsigned char *p=dest;
@@ -118,6 +121,9 @@ static int write_save(const char *path,const char *temp,const void *data,unsigne
 }
 static void save_games(void) {
     if(app.dirty)save();
+    if(app.crush.game.best>crush_saved_best &&
+       write_save(CRUSH_BEST,CRUSH_BEST ".new",&app.crush.game.best,sizeof app.crush.game.best))
+        crush_saved_best=app.crush.game.best;
     if(app.solitaire_dirty && write_save(SOL_FILE,SOL_TEMP,&app.solitaire,sizeof app.solitaire))
         app.solitaire_dirty=0;
     if(app.diamond.save_pending &&
@@ -166,9 +172,49 @@ static void diamond_sound(void) {
         app.diamond.sound_pending=0;
     }else sound_poll();
 }
+/* Keep Arcade freestanding; the original ALSA worker is isolated. */
+static int crush_fd=-1,crush_pid=-1,crush_active;
+static char **crush_env;
+static const char *crush_device,*crush_volume;
+static void crush_audio_stop(void){
+    if(crush_fd>=0){sc(SYS_CLOSE,crush_fd,0,0,0,0,0);crush_fd=-1;}
+    if(crush_pid>0){
+        long status=0,done;
+        do {done=sc(SYS_WAIT4,crush_pid,(long)&status,0,0,0,0);} while(done==-4);
+        crush_pid=-1;
+    }
+    crush_active=0;
+}
+static void crush_audio_start(void){
+    int fd[2];
+    crush_active=1;
+    if(sc(4184,1,2,0,(long)fd,0,0))return; /* socketpair */
+    long pid=sc(SYS_FORK,0,0,0,0,0,0);
+    if(pid==0){
+        sc(SYS_CLOSE,fd[0],0,0,0,0,0);
+        char digits[16];unsigned n=(unsigned)fd[1],i=sizeof digits-1;
+        digits[i]=0;do{digits[--i]=(char)('0'+n%10);n/=10;}while(n);
+        const char *argv[]={CRUSH_AUDIO,digits+i,crush_device,crush_volume,0};
+        sc(SYS_EXECVE,(long)CRUSH_AUDIO,(long)argv,(long)crush_env,0,0,0);
+        sc(4246,127,0,0,0,0,0);for(;;){}
+    }
+    sc(SYS_CLOSE,fd[1],0,0,0,0,0);
+    if(pid<0){sc(SYS_CLOSE,fd[0],0,0,0,0,0);return;}
+    crush_fd=fd[0];crush_pid=(int)pid;
+}
+static void crush_sound(void){
+    int active=app.game==ARCADE_CRUSH && app.view==VIEW_PLAY && !app.quit && !app.music;
+    if(active&&!crush_active)crush_audio_start();
+    if(!active&&crush_active)crush_audio_stop();
+    if(app.crush.game.sound){
+        unsigned char event=(unsigned char)app.crush.game.sound;
+        app.crush.game.sound=0;
+        if(crush_fd>=0)sc(4178,crush_fd,(long)&event,1,0x4040,0,0);
+    }
+}
 static int bind_input(void) {
     struct { unsigned short family;char path[108]; }addr={1,INPUT_SOCKET};
-    int fd=(int)sc(SYS_SOCKET,1,1,0,0,0,0);
+    int fd=(int)sc(SYS_SOCKET,1,1|O_CLOEXEC,0,0,0,0);
     if(fd<0)return -1;
     sc(SYS_UNLINK,(long)INPUT_SOCKET,0,0,0,0,0);
     if(!sc(SYS_BIND,fd,(long)&addr,sizeof addr,0,0,0))return fd;
@@ -215,6 +261,9 @@ static int is_menu(const char *arg){
 int q2_main(int argc,char **argv) {
     char **env=argv+argc+1;
     if(argc>1&&is_menu(argv[1]))return arcade_menu_serve();
+    crush_env=env;
+    crush_device=argc>1?argv[1]:"plughw:0,0";
+    crush_volume=argc>2?argv[2]:"";
     const char *uri=arcade_env(env,"Q2_URI");
     int game=arcade_uri(uri);
     if(uri&&game==ARCADE_MENU)return 1;
@@ -256,6 +305,11 @@ int q2_main(int argc,char **argv) {
     load_theme(env);
     app.music=arcade_music();
     if(!app.music)take_sound();
+    if(game==ARCADE_CRUSH || game==ARCADE_MENU){
+        u32 best=0;
+        if(read_file(CRUSH_BEST,(char *)&best,sizeof best)==sizeof best)
+            app.crush.game.best=crush_saved_best=best;
+    }
     if(game!=ARCADE_MENU)app_launch(&app,game);
     if(game==ARCADE_DIAMOND || game==ARCADE_MENU){
         app.diamond.best=diamond_best(DIAMOND_FILE);
@@ -291,6 +345,7 @@ int q2_main(int argc,char **argv) {
                 }
             }
             diamond_sound();
+            crush_sound();
             save_games();
             redraw=0;
         }
@@ -307,8 +362,10 @@ int q2_main(int argc,char **argv) {
             app.now=now_ms();
             if(app_input(&app,message))redraw=1;
             diamond_sound();
+            crush_sound();
         }
     }
+    crush_audio_stop();
     save_games();
     if(visible!=front){
         var[5]=front;

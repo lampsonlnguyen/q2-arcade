@@ -100,6 +100,9 @@ static void start(ArcadeApp *a, int game, int restart) {
         a->diamond.rng=next_seed(a);
         a->diamond.dark_mode=!a->theme.light;
         diamond_theme(&a->diamond,a->popup_env);
+    } else if(game==ARCADE_CRUSH){
+        crush_init(&a->crush,next_seed(a),a->crush.game.best);
+        a->crush.light=a->theme.light;
     } else if(game==ARCADE_ORBIT){
         orbit_init(&a->orbit,next_seed(a),restart?a->orbit.mode:ORBIT_CLASSIC,!restart);
     } else if(game==ARCADE_POOL){
@@ -425,6 +428,14 @@ static int mines_touch(ArcadeApp *a,int x,int y){
 }
 int app_input(ArcadeApp *a, const char *message) {
     if (!message || !message[0] || message[1] != ' ') return 0;
+    if(a->game==ARCADE_CRUSH && a->view==VIEW_PLAY){
+        int changed=crush_input(&a->crush,message);
+        if(a->crush.game.quit){
+            if(a->native_menu)a->quit=1;
+            else a->view=VIEW_SELECT;
+        }
+        return changed;
+    }
     if(a->game==ARCADE_DIAMOND){
         if(a->view==VIEW_PLAY){
             int changed=diamond_input(&a->diamond,message);
@@ -529,6 +540,7 @@ int app_input(ArcadeApp *a, const char *message) {
     return 0;
 }
 int app_animated(const ArcadeApp *a) {
+    if(a->game==ARCADE_CRUSH)return a->view==VIEW_PLAY&&a->crush.animation&&!a->crush.game.paused;
     if(a->game==ARCADE_DIAMOND)return a->view==VIEW_PLAY&&diamond_animated(&a->diamond);
     if(a->game==ARCADE_ORBIT)return a->view==VIEW_PLAY&&!a->orbit.ready&&!a->orbit.ended;
     if(a->game==ARCADE_POOL)return a->view==VIEW_PLAY&&pool_animated(&a->pool);
@@ -538,6 +550,7 @@ int app_animated(const ArcadeApp *a) {
 }
 int app_tick(ArcadeApp *a, unsigned elapsed_ms) {
     if (!app_animated(a)) return 0;
+    if(a->game==ARCADE_CRUSH)return crush_tick(&a->crush,elapsed_ms);
     if(a->game==ARCADE_DIAMOND){diamond_tick(&a->diamond,elapsed_ms);return 1;}
     if(a->game==ARCADE_ORBIT){
         orbit_step(&a->orbit,elapsed_ms);
