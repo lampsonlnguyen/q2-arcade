@@ -25,9 +25,13 @@ The package contains `.arcade/q2app` (`name=Arcade`, `row=games`) and `.arcade/q
 
 If you installed an older build, rename the SD-card folder `.q2-arcade` to `.arcade`; keep `q2-arcade` and `q2app` inside it. This also preserves `highscores`. The folder ID is `arcade`, so Q2 Pod looks for `.arcade/q2-arcade` and sends input to `/tmp/q2-arcade.input.sock`.
 
+### Game covers
+
+The 14 editable JPEGs are checked in under `assets/covers/`, named by game URI. Replace a cover with a 128 x 128 RGB JPEG to customize it. The build validates the complete inventory and copies the exact JPEG bytes to the native FNV-1a artwork filename. There is no cover generation or font dependency in the normal build.
+
 ### Controls
 
-The native Q2 Pod launcher contains fourteen games. On firmware advertising `covers`, select **Cover Flow** at the top of Arcade to browse every game with a dedicated illustrated game cover (128 x 128 JPEG). Turn the wheel or swipe, press Centre or tap the centred cover to launch, and press Return to go back to the ordinary list. Music in Games remains in the list; older firmware retains the existing list without the Cover Flow entry. No separate on-device renderer or image decoder is needed. Turn the wheel to scroll and press Centre to open a game. The firmware draws the list, status bar, theme and transitions. Touch selection is also supported.
+The native Q2 Pod launcher contains fourteen games. On firmware advertising `covers`, select **Cover Flow** at the top of Arcade to browse every game with a dedicated illustrated game cover (128 x 128 JPEG) from [assets/covers](assets/covers). Turn the wheel or swipe, press Centre or tap the centred cover to launch, and press Return to go back to the ordinary list. Music in Games remains in the list; older firmware retains the existing list without the Cover Flow entry. No separate on-device renderer or image decoder is needed. Turn the wheel to scroll and press Centre to open a game. The firmware draws the list, status bar, theme and transitions. Touch selection is also supported.
 
 | Game | Controls | Goal |
 | --- | --- | --- |

@@ -5,10 +5,8 @@ import argparse
 import io
 import pathlib
 import re
-import subprocess
-import tempfile
 import zipfile
-from PIL import Image, ImageOps
+from PIL import Image
 
 SIZE = 128
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -28,6 +26,7 @@ def filename(uri):
 from PIL import ImageDraw, ImageFont
 import math
 import hashlib
+import shutil
 
 COVERS = {
  "sudoku": ("#16364d","#6fe1df","SUDOKU"),
@@ -202,19 +201,51 @@ def generate(output):
     for uri in expected:
         draw_cover(uri).save(output / filename(uri),"JPEG",quality=92,subsampling=0)
 
+def package(output):
+    expected = uris()
+    source = ROOT / "assets" / "covers"
+    actual = {p.stem for p in source.glob("*.jpg")}
+    if len(expected) != len(set(expected)) or actual != set(expected):
+        raise ValueError("Committed cover inventory does not match game menu")
+    if len({filename(u) for u in expected}) != len(expected):
+        raise ValueError("Cover filename collision")
+    output.mkdir(parents=True, exist_ok=True)
+    for old in output.glob("*.jpg"):
+        old.unlink()
+    seen = set()
+    for uri in expected:
+        src = source / (uri + ".jpg")
+        data = src.read_bytes()
+        digest = hashlib.sha256(data).digest()
+        if digest in seen:
+            raise ValueError("Duplicate cover: " + uri)
+        seen.add(digest)
+        with Image.open(io.BytesIO(data)) as image:
+            if image.format != "JPEG" or image.size != (SIZE, SIZE) or image.mode != "RGB":
+                raise ValueError("Invalid cover: " + uri)
+            image.load()
+            if all(lo == hi for lo, hi in image.getextrema()):
+                raise ValueError("Blank cover: " + uri)
+        shutil.copyfile(src, output / filename(uri))
+
 def check(package):
     expected = {".arcade/covers/" + filename(uri) for uri in uris()}
     if not expected:
         raise ValueError("No covers expected")
-    if set(uris()) != set(COVERS):
-        raise ValueError('Cover art inventory mismatch')
+    source = ROOT / "assets" / "covers"
+    by_name = {".arcade/covers/" + filename(uri): source / (uri + ".jpg") for uri in uris()}
+    if {p.stem for p in source.glob("*.jpg")} != set(uris()):
+        raise ValueError("Committed cover inventory mismatch")
     seen = set()
     with zipfile.ZipFile(package) as archive:
         actual = [n for n in archive.namelist() if n.startswith(".arcade/covers/") and n.endswith(".jpg")]
         if set(actual) != expected or len(actual) != len(expected):
             raise ValueError("Packaged covers do not match native game rows")
         for name in actual:
-            digest = hashlib.sha256(archive.read(name)).digest()
+            data = archive.read(name)
+            if data != by_name[name].read_bytes():
+                raise ValueError('Packaged artwork differs from source: ' + name)
+            digest = hashlib.sha256(data).digest()
             if digest in seen:
                 raise ValueError('Duplicate cover: ' + name)
             seen.add(digest)
@@ -227,12 +258,15 @@ def check(package):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output", type=pathlib.Path)
+    parser.add_argument("--output", type=pathlib.Path, help="Optional artwork generator (hashed filenames)")
+    parser.add_argument("--package", type=pathlib.Path, help="Copy committed JPEGs to firmware artwork filenames")
     parser.add_argument("--check", type=pathlib.Path)
     args = parser.parse_args()
     if args.check:
         check(args.check)
+    elif args.package:
+        package(args.package)
     elif args.output:
         generate(args.output)
     else:
-        parser.error("Use --check ZIP or --output DIRECTORY")
+        parser.error("Use --check ZIP, --package DIRECTORY or --output DIRECTORY")

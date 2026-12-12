@@ -51,10 +51,10 @@ $(CARD)/LICENSE.txt: LICENSE
 $(ART_FILES) &: tools/icons.py
 	$(PYTHON) tools/icons.py --output $(CARD)
 
-# Original illustrated covers, generated on the build host.
-build/covers.stamp: tools/game_covers.py src/browse.c
+# Committed JPEG covers; the build only maps filenames for the native firmware.
+build/covers.stamp: tools/game_covers.py src/browse.c $(wildcard assets/covers/*.jpg)
 	mkdir -p $(@D)
-	$(PYTHON) tools/game_covers.py --output $(CARD)/covers
+	$(PYTHON) tools/game_covers.py --package $(CARD)/covers
 	touch $@
 
 $(CARD)/run: run
