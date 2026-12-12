@@ -17,7 +17,7 @@ CRUSH_PACKAGED_SOUNDS = $(patsubst $(CRUSH_DIR)/assets/sounds/%,$(CARD)/diamond-
 SYSROOT ?= $(HOME)/.cache/q2/sysroot
 CRUSH_AUDIO_FLAGS = --target=mipsel-linux-gnu --sysroot=$(SYSROOT) -march=mips32r2 -mabi=32 -mfp64 -mnan=2008 -mabs=2008 -fno-strict-aliasing
 CRUSH_AUDIO_OBJECTS = $(addprefix build/crush-audio/,audio.o crt-q2.o audio-worker.o)
-SOURCES = src/app.c src/render.c src/theme.c core/arcade_core.c core/breakout_core.c core/mini_games.c core/game_framework.c core/original_games.c core/pool_core.c core/orbit_core.c $(DIAMOND) $(CRUSH)
+SOURCES = src/app.c src/render.c src/theme.c core/arcade_core.c core/breakout_core.c core/mini_games.c core/game_framework.c core/original_games.c core/pool_core.c core/orbit_core.c core/tempest_core.c $(DIAMOND) $(CRUSH)
 OBJECTS = $(addprefix build/q2/,$(SOURCES:.c=.o) src/platform_q2.o src/browse.o src/menu_service.o)
 CARD = dist/.arcade
 PYTHON ?= python3
@@ -31,7 +31,7 @@ build/crush/sprites.inc: $(CRUSH_DIR)/tools/pack_sprites.py $(CRUSH_SPRITES)
 	$(PYTHON) $< $@
 
 $(addprefix build/q2/,$(CRUSH:.c=.o)): build/crush/sprites.inc $(CRUSH_HEADERS)
-build/q2/%.o: %.c $(DIAMOND_HEADERS) $(CRUSH_HEADERS) src/app.h src/browse.h src/font.h src/theme.h core/arcade_core.h core/breakout_core.h core/mini_games.h core/game_framework.h core/original_games.h core/pool_core.h core/orbit_core.h
+build/q2/%.o: %.c $(DIAMOND_HEADERS) $(CRUSH_HEADERS) src/app.h src/browse.h src/font.h src/theme.h core/arcade_core.h core/breakout_core.h core/mini_games.h core/game_framework.h core/original_games.h core/pool_core.h core/orbit_core.h core/tempest_core.h
 	mkdir -p $(@D)
 	$(Q2_CC) $(Q2_FLAGS) $(Q2_CFLAGS) -std=c11 -Isrc -Icore -Ibuild/crush -c $< -o $@
 
@@ -79,11 +79,11 @@ build/app-test build/menu-theme-test build/browse-test: $(DIAMOND) $(DIAMOND_HEA
 
 build/app-test: tests/app_test.c src/app.c src/theme.c $(wildcard core/*.c) src/app.h src/theme.h
 	mkdir -p $(@D)
-	$(CC) $(CFLAGS) -std=c11 -Isrc -Icore -Ibuild/crush -o $@ tests/app_test.c $(DIAMOND) src/app.c src/theme.c core/arcade_core.c core/breakout_core.c core/mini_games.c core/game_framework.c core/original_games.c core/pool_core.c core/orbit_core.c $(CRUSH)
+	$(CC) $(CFLAGS) -std=c11 -Isrc -Icore -Ibuild/crush -o $@ tests/app_test.c $(DIAMOND) src/app.c src/theme.c core/arcade_core.c core/breakout_core.c core/mini_games.c core/game_framework.c core/original_games.c core/pool_core.c core/orbit_core.c core/tempest_core.c $(CRUSH)
 
-build/menu-theme-test: tests/menu_theme_test.c src/app.c src/render.c src/theme.c core/arcade_core.c core/breakout_core.c core/game_framework.c core/original_games.c core/pool_core.c core/orbit_core.c core/original_games.h core/pool_core.h core/orbit_core.h src/app.h src/font.h src/theme.h
+build/menu-theme-test: tests/menu_theme_test.c src/app.c src/render.c src/theme.c core/arcade_core.c core/breakout_core.c core/game_framework.c core/original_games.c core/pool_core.c core/orbit_core.c core/tempest_core.c core/original_games.h core/pool_core.h core/orbit_core.h core/tempest_core.h src/app.h src/font.h src/theme.h
 	mkdir -p $(@D)
-	$(CC) $(CFLAGS) -std=c11 -Isrc -Icore -Ibuild/crush -o $@ tests/menu_theme_test.c src/app.c src/render.c src/theme.c core/arcade_core.c core/breakout_core.c core/mini_games.c core/game_framework.c core/original_games.c core/pool_core.c core/orbit_core.c $(DIAMOND) $(CRUSH)
+	$(CC) $(CFLAGS) -std=c11 -Isrc -Icore -Ibuild/crush -o $@ tests/menu_theme_test.c src/app.c src/render.c src/theme.c core/arcade_core.c core/breakout_core.c core/mini_games.c core/game_framework.c core/original_games.c core/pool_core.c core/orbit_core.c core/tempest_core.c $(DIAMOND) $(CRUSH)
 
 build/theme-test: tests/theme_test.c src/theme.c src/theme.h
 	mkdir -p $(@D)
