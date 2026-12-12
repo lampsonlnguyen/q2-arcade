@@ -216,6 +216,14 @@ int main(void) {
     ArcadeApp app;
     app_init(&app,42,0,0);
     game_art();
+    assert(app_launch(&app,ARCADE_TEMPEST));
+    app_render(&app,frame,SCREEN_H);
+    assert(count_color(0x39aaff)>100&&count_color(0xffe16a)>10);
+    assert(app_input(&app,"k u 218"));
+    assert(app_input(&app,"k d 218"));
+    app_tick(&app,100);
+    app_render(&app,frame,SCREEN_H);
+    assert(count_color(0xfff6a2)>2);
     assert(app_launch(&app,ARCADE_POOL));
     app_render(&app,frame,SCREEN_H);
     assert(count_color(0x206a3d)>100);
