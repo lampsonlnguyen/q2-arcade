@@ -103,6 +103,19 @@ static void start(ArcadeApp *a, int game, int restart) {
     } else if(game==ARCADE_CRUSH){
         crush_init(&a->crush,next_seed(a),a->crush.game.best);
         a->crush.light=a->theme.light;
+    } else if(game==ARCADE_MAHJONG){
+        struct mj_game previous=a->mahjong.mj_game;
+        a->mahjong=(struct mj_app){0};
+        a->mahjong.rng=next_seed(a);
+        a->mahjong.light=a->theme.light;
+        a->mahjong.wheel_percent=a->theme.wheel_percent;
+        if(!restart && mj_valid(&previous) && mj_remaining(&previous)){
+            a->mahjong.mj_game=previous;
+            mj_reset_focus(&a->mahjong);
+        }else{
+            mj_deal(&a->mahjong,1);
+            a->mahjong_dirty=1;
+        }
     } else if(game==ARCADE_TEMPEST){
         tempest_init(&a->tempest,next_seed(a),!restart);
     } else if(game==ARCADE_ORBIT){
@@ -444,6 +457,19 @@ static int mines_touch(ArcadeApp *a,int x,int y){
 }
 int app_input(ArcadeApp *a, const char *message) {
     if (!message || !message[0] || message[1] != ' ') return 0;
+    if(a->game==ARCADE_MAHJONG && a->view==VIEW_PLAY){
+        int cursor=a->mahjong.cursor,choice=a->mahjong.choice,selected=a->mahjong.selected;
+        int hint=a->mahjong.hint,blocked=a->mahjong.blocked,mode=a->mahjong.mj_mode;
+        if(mj_input(&a->mahjong,message))a->mahjong_dirty=1;
+        if(a->mahjong.mj_mode==MJ_EXIT){
+            if(a->native_menu)a->quit=1;
+            else a->view=VIEW_SELECT;
+            return 1;
+        }
+        return a->mahjong_dirty || cursor!=a->mahjong.cursor || choice!=a->mahjong.choice ||
+            selected!=a->mahjong.selected || hint!=a->mahjong.hint ||
+            blocked!=a->mahjong.blocked || mode!=(int)a->mahjong.mj_mode;
+    }
     if(a->game==ARCADE_CRUSH && a->view==VIEW_PLAY){
         int changed=crush_input(&a->crush,message);
         if(a->crush.game.quit){
@@ -577,6 +603,7 @@ int app_input(ArcadeApp *a, const char *message) {
     return 0;
 }
 int app_animated(const ArcadeApp *a) {
+    if(a->game==ARCADE_MAHJONG)return 0;
     if(a->game==ARCADE_TEMPEST)return a->view==VIEW_PLAY&&!a->tempest.ready&&!a->tempest.ended;
     if(a->game==ARCADE_CRUSH)return a->view==VIEW_PLAY&&a->crush.animation&&!a->crush.game.paused;
     if(a->game==ARCADE_DIAMOND)return a->view==VIEW_PLAY&&diamond_animated(&a->diamond);

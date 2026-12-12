@@ -337,7 +337,23 @@ static void test_tempest(void) {
         assert(g.lane>=0&&g.lane<TEMPEST_LANES&&g.lives<=3);
     }
 }
+static void test_mahjong(void) {
+    ArcadeApp a;app_init(&a,42,0,0);
+    assert(app_launch(&a,ARCADE_MAHJONG)&&mj_remaining(&a.mahjong.mj_game)==64);
+    a.mahjong_dirty=0;
+    int old=a.mahjong.cursor;
+    assert(!app_input(&a,"w -27"));
+    assert(app_input(&a,"w -1")&&a.mahjong.cursor!=old);
+    assert(app_input(&a,"k u 170")&&a.mahjong.mj_mode==MJ_MENU);
+    assert(!app_input(&a,"w -27"));
+    assert(app_input(&a,"w -1")&&a.mahjong.choice==1);
+    assert(app_input(&a,"k u 218")&&a.mahjong.hint>=0);
+    assert(app_input(&a,"k u 218")&&a.mahjong_dirty&&mj_remaining(&a.mahjong.mj_game)==62);
+    assert(app_launch(&a,ARCADE_MAHJONG)&&mj_remaining(&a.mahjong.mj_game)==62);
+    assert(app_input(&a,"k u 170")&&app_input(&a,"k u 170")&&a.quit);
+}
 int main(void) {
+    test_mahjong();
     test_tempest();
     test_orbit();
     test_solitaire_resume();
@@ -352,7 +368,7 @@ int main(void) {
     assert(app_input(&pool,"k u 170")&&pool.runner.status==Q2_GAME_PAUSED);
     assert(!app_tick(&pool,100));
     assert(app_input(&pool,"k u 218")&&pool.runner.status==Q2_GAME_RUNNING);
-    assert(ARCADE_GAME_COUNT-ARCADE_SUDOKU==14);
+    assert(ARCADE_GAME_COUNT-ARCADE_SUDOKU==15);
     test_wheel_sensitivity();
     test_launcher();test_blocks();test_breakout();test_handheld();
     puts("Q2 Arcade card-app input and game integration tests passed");

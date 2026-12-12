@@ -13,11 +13,12 @@
 #include "tempest_core.h"
 #include "diamond/diamond.h"
 #include "../games/diamond-crush/src/app.h"
+#include "../games/mahjong/src/screen.h"
 enum { SCREEN_W = 375, SCREEN_H = 320 };
 /* Q2 Pod's pop-up: a title, then rows of POP_ROW */
 enum { POP_W = 281, POP_X = (SCREEN_W - POP_W) / 2, POP_ROW = 32 };
 enum { ARCADE_MENU, ARCADE_SUDOKU, ARCADE_BRICKS, ARCADE_SOLITAIRE, ARCADE_SNAKE, ARCADE_PONG, ARCADE_BLOCKS, ARCADE_BREAKOUT,
-       ARCADE_BATTLE, ARCADE_MINES, ARCADE_POOL, ARCADE_ORBIT, ARCADE_DIAMOND, ARCADE_CRUSH, ARCADE_TEMPEST, ARCADE_GAME_COUNT };
+       ARCADE_BATTLE, ARCADE_MINES, ARCADE_POOL, ARCADE_ORBIT, ARCADE_DIAMOND, ARCADE_CRUSH, ARCADE_TEMPEST, ARCADE_MAHJONG, ARCADE_GAME_COUNT };
 enum { VIEW_SELECT, VIEW_PLAY, VIEW_PAUSE, VIEW_OVER };
 typedef uint32_t u32;
 typedef struct {
@@ -35,6 +36,8 @@ typedef struct {
     unsigned best_tempest;
     struct diamond diamond;
     CrushApp crush;
+    struct mj_app mahjong;
+    int mahjong_dirty;
     const char *popup_env;
     unsigned best_orbit[ORBIT_MODES];
     unsigned best_mines[MS_LEVELS]; /* fastest clear in seconds, 0 for none */

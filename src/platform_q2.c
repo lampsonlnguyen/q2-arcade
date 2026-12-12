@@ -30,6 +30,10 @@ enum { SYS_FORK=4002,SYS_EXECVE=4011,SYS_WAIT4=4114,
 #define DIAMOND_LEGACY "/mnt/mmc/.diamond-says/best"
 #define CRUSH_BEST "/mnt/mmc/.arcade/diamond-crush.best"
 #define CRUSH_AUDIO "/mnt/mmc/.arcade/diamond-crush/audio-worker"
+#define MAHJONG_FILE "/mnt/mmc/.arcade/mahjong.state"
+#define MAHJONG_LEGACY "/mnt/mmc/.mahjong/state"
+#define MAHJONG_VERSION 0x4d4a0001u
+struct mahjong_save { u32 version; struct mj_game board; };
 #define SOL_FILE "/mnt/mmc/.arcade/solitaire"
 #define SOL_TEMP "/mnt/mmc/.arcade/solitaire.new"
 #define SOL_FIRMWARE "/mnt/data/ringnav-solitaire"
@@ -120,7 +124,24 @@ static int write_save(const char *path,const char *temp,const void *data,unsigne
     sc(SYS_UNLINK,(long)temp,0,0,0,0,0);
     return 0;
 }
+static int load_mahjong(const char *path) {
+    struct mahjong_save file;
+    int fd=(int)sc(SYS_OPEN,(long)path,O_CLOEXEC,0,0,0,0);
+    if(fd<0)return 0;
+    long n=sc(SYS_READ,fd,(long)&file,sizeof file,0,0,0);
+    sc(SYS_CLOSE,fd,0,0,0,0,0);
+    if(n!=(long)sizeof file || file.version!=MAHJONG_VERSION || !mj_valid(&file.board))return 0;
+    app.mahjong.mj_game=file.board;
+    return 1;
+}
 static void save_games(void) {
+    if(app.mahjong_dirty){
+        struct mahjong_save file={MAHJONG_VERSION,app.mahjong.mj_game};
+        if(write_save(MAHJONG_FILE,MAHJONG_FILE ".new",&file,sizeof file)){
+            app.mahjong_dirty=0;
+            app.mahjong.save_failed=0;
+        }else app.mahjong.save_failed=1;
+    }
     if(app.best_tempest>tempest_saved_best &&
        write_save(TEMPEST_BEST,TEMPEST_BEST ".new",&app.best_tempest,sizeof app.best_tempest))
         tempest_saved_best=app.best_tempest;
@@ -319,6 +340,9 @@ int q2_main(int argc,char **argv) {
         if(read_file(TEMPEST_BEST,(char *)&best,sizeof best)==sizeof best && best<=99999999u)
             app.best_tempest=tempest_saved_best=best;
     }
+    if((game==ARCADE_MAHJONG || game==ARCADE_MENU) &&
+       !load_mahjong(MAHJONG_FILE) && load_mahjong(MAHJONG_LEGACY))
+        app.mahjong_dirty=1;
     if(game!=ARCADE_MENU)app_launch(&app,game);
     if(game==ARCADE_DIAMOND || game==ARCADE_MENU){
         app.diamond.best=diamond_best(DIAMOND_FILE);
