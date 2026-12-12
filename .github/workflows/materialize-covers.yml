@@ -1,0 +1,24 @@
+name: Materialize Arcade cover JPEGs
+on:
+  push:
+    branches: [feature/committed-cover-art]
+permissions:
+  contents: read
+jobs:
+  covers:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - run: sudo apt-get update && sudo apt-get install -y python3-pil fonts-dejavu-core
+      - name: Generate repository cover assets
+        run: |
+          python3 - <<'PY'
+          import base64, pathlib, sys
+          sys.path.insert(0, "tools")
+          import game_covers as c
+          for uri in c.uris():
+              import io
+              b = io.BytesIO()
+              c.draw_cover(uri).save(b, "JPEG", quality=92, subsampling=0)
+              print("COVER_B64 " + uri + " " + base64.b64encode(b.getvalue()).decode("ascii"))
+          PY
