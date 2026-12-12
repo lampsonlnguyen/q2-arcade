@@ -27,7 +27,7 @@ If you installed an older build, rename the SD-card folder `.q2-arcade` to `.arc
 
 ### Controls
 
-The native Q2 Pod launcher contains fourteen games. On firmware advertising `covers`, select **Cover Flow** at the top of Arcade to browse every game with a thumbnail generated from its real C renderer. Turn the wheel or swipe, press Centre or tap the centred cover to launch, and press Return to go back to the ordinary list. Music in Games remains in the list; older firmware retains the existing list without the Cover Flow entry. No separate on-device renderer or image decoder is needed. Turn the wheel to scroll and press Centre to open a game. The firmware draws the list, status bar, theme and transitions. Touch selection is also supported.
+The native Q2 Pod launcher contains fourteen games. On firmware advertising `covers`, select **Cover Flow** at the top of Arcade to browse every game with a dedicated illustrated game cover (128 x 128 JPEG). Turn the wheel or swipe, press Centre or tap the centred cover to launch, and press Return to go back to the ordinary list. Music in Games remains in the list; older firmware retains the existing list without the Cover Flow entry. No separate on-device renderer or image decoder is needed. Turn the wheel to scroll and press Centre to open a game. The firmware draws the list, status bar, theme and transitions. Touch selection is also supported.
 
 | Game | Controls | Goal |
 | --- | --- | --- |
@@ -91,7 +91,7 @@ The boards keep their own colors. Open the game again after changing the look.
 
 ## Build from source
 
-On Ubuntu or WSL, install `clang`, `lld`, `make`, `zip`, and a native C compiler. Then:
+On Ubuntu or WSL, install `clang`, `lld`, `make`, `zip`, `python3-pil`, `fonts-dejavu-core`, and a native C compiler. Then:
 
 ```sh
 make check
