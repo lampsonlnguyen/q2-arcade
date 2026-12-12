@@ -304,7 +304,41 @@ static void test_orbit(void) {
     for(int i=0;i<300;i++){orbit_step(&o,100);seen|=1u<<(unsigned)o.pattern;}
     assert((seen&15u)==15u);
 }
+static void test_tempest(void) {
+    ArcadeApp a;app_init(&a,42,0,0);
+    assert(app_launch(&a,ARCADE_TEMPEST)&&a.tempest.ready&&!app_animated(&a));
+    assert(app_input(&a,"k u 218")&&app_animated(&a));
+    assert(!app_input(&a,"w -8"));
+    assert(app_input(&a,"w -8")&&a.tempest.lane==1);
+    assert(app_input(&a,"k d 218")&&a.tempest.held);
+    assert(!app_input(&a,"k u 218")&&!a.tempest.held);
+    assert(app_input(&a,"k u 170")&&a.view==VIEW_PAUSE);
+    assert(!app_tick(&a,100));
+    assert(app_input(&a,"k u 218")&&a.view==VIEW_PLAY);
+    a.tempest.enemies[0]=(TempestEnemy){.lane=1,.depth=990,.active=1};
+    assert(app_tick(&a,10)&&a.tempest.score==100&&a.best_tempest==100);
+    assert(!a.tempest.enemies[0].active);
+    a.tempest.lives=1;
+    a.tempest.enemies[0]=(TempestEnemy){.lane=1,.depth=1000,.active=1};
+    assert(app_tick(&a,10)&&a.view==VIEW_OVER);
+    assert(app_input(&a,"k u 218")&&a.view==VIEW_PLAY&&a.tempest.lives==3);
+    assert(a.best_tempest==100);
+    Q2Tempest g;tempest_init(&g,1,0);
+    assert(tempest_move(&g,16,50)&&g.lane==11);
+    assert(tempest_move(&g,-16,50)&&g.lane==0);
+    assert(tempest_shift(&g,-1)&&g.lane==11);
+    g.remaining=0;
+    tempest_step(&g,10);assert(g.intermission_ms==1200);
+    for(int i=0;i<12;i++)tempest_step(&g,100);
+    assert(g.wave==2&&g.remaining>0&&!g.intermission_ms);
+    tempest_init(&g,9,0);g.held=1;
+    for(int i=0;i<2000&&!g.ended;i++){
+        (void)tempest_move(&g,-2,50);tempest_step(&g,10);
+        assert(g.lane>=0&&g.lane<TEMPEST_LANES&&g.lives<=3);
+    }
+}
 int main(void) {
+    test_tempest();
     test_orbit();
     test_solitaire_resume();
     test_popup_touch();
@@ -318,7 +352,7 @@ int main(void) {
     assert(app_input(&pool,"k u 170")&&pool.runner.status==Q2_GAME_PAUSED);
     assert(!app_tick(&pool,100));
     assert(app_input(&pool,"k u 218")&&pool.runner.status==Q2_GAME_RUNNING);
-    assert(ARCADE_GAME_COUNT-ARCADE_SUDOKU==13);
+    assert(ARCADE_GAME_COUNT-ARCADE_SUDOKU==14);
     test_wheel_sensitivity();
     test_launcher();test_blocks();test_breakout();test_handheld();
     puts("Q2 Arcade card-app input and game integration tests passed");

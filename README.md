@@ -1,6 +1,6 @@
 # Q2 Arcade — downloadable game collection for Shanling Q2
 
-Q2 Arcade brings **Sudoku**, **Bricks**, **Solitaire**, **Snake**, **Pong**, **Tetris**, **Breakout**, **Battleship**, **Minesweeper**, **8-Ball Pool**, **Orbit**, **Diamond Says**, and **Diamond Bonded** to Q2 Pod as one optional SD-card application.
+Q2 Arcade brings **Sudoku**, **Bricks**, **Solitaire**, **Snake**, **Pong**, **Tetris**, **Breakout**, **Battleship**, **Minesweeper**, **8-Ball Pool**, **Orbit**, **Diamond Says**, **Diamond Bonded**, and **Tempest** to Q2 Pod as one optional SD-card application.
 
 The original Pong/Blocks/Breakout gameplay cores and the portable framework are migrated from [`q2-pod/new-builtin-games`](https://github.com/lampsonlnguyen/q2-pod/tree/new-builtin-games). Unlike the original firmware version, these games are self-contained in one MIPS card executable with a launcher, Q2 framebuffer renderer and input-socket client.
 
@@ -27,7 +27,7 @@ If you installed an older build, rename the SD-card folder `.q2-arcade` to `.arc
 
 ### Controls
 
-The native Q2 Pod launcher contains thirteen games. Turn the wheel to scroll and press Centre to open a game. The firmware draws the list, status bar, theme and transitions. Touch selection is also supported.
+The native Q2 Pod launcher contains fourteen games. Turn the wheel to scroll and press Centre to open a game. The firmware draws the list, status bar, theme and transitions. Touch selection is also supported.
 
 | Game | Controls | Goal |
 | --- | --- | --- |
@@ -43,6 +43,7 @@ The native Q2 Pod launcher contains thirteen games. Turn the wheel to scroll and
 | Orbit | Wheel selects mode / steers, Centre starts, Left/Right steps | Dodge shrinking rings |
 | Diamond Says | Centre starts and selects, wheel changes pads, or tap a pad | Repeat the growing sequence |
 | Diamond Bonded | Wheel and Centre or touch/swipe | Match three or more, chain combos |
+| Tempest | Wheel around the rim, Centre to fire, touch to aim/fire | Survive escalating waves of tunnel enemies |
 
 [Diamond Says](https://github.com/lampsonlnguyen/q2-simon-says/tree/f6071c8) joins Arcade as game 12. This tribute to DiamondBond keeps the four Q2 colours, thinking cat, themed pop-ups and optional MCU clicks from v1.2.1. Back pauses during play. Choose Continue, Sound or Quit, or press Back again to return to Arcade. On the title or results screen, Back returns directly to Arcade.
 
@@ -51,6 +52,8 @@ Arcade imports a higher standalone best from `.diamond-says/best` and saves it t
 Minesweeper is styled after the Windows XP game: grey bevelled window, red LED mine counter and timer, a face button (cool on a win, crossed out on a mine), classic number colours, flags and question marks. Choose a level when it opens (it is remembered). The first click always opens an area. Centre on an uncovered number whose flags are all placed uncovers its other neighbours (chording). Flags may outnumber mines, so the counter can go negative. A lost board shows every mine, the one you hit in red and wrong flags crossed out; it stays on screen until you press Centre or tap it. Expert scrolls sideways around the cursor. The fastest time for each level is saved.
 
 [Diamond Bonded](https://github.com/lampsonlnguyen/q2-diamond-crush/tree/f7ce262e1680af897fc19edb28a6d20ebcacdedd) is game 13, imported from the preserved original game, not the iPod remake. Its original 8×5 board, six sprites, swap animation, cascading scoring, touch controls and four WAV sounds are retained. Back pauses, Centre resumes, and Back again returns to the games list. The original audio worker runs only with Music in Games off. Best score is stored separately from Diamond Says. The source is under `games/diamond-crush`; the Q2 build additionally requires Pillow and the V1.36 ALSA sysroot (prepared by CI).
+
+Tempest is game 14, an original C vector-style tunnel shooter with twelve lanes, two enemy types, progressively faster waves, three lives, and a saved best score. Centre starts, then press or hold it to fire; the wheel steers around the rim using the firmware sensitivity setting. Touch a lane to aim and shoot, or the centre of the tunnel to fire in place. Back pauses with Arcade's standard Resume, Restart, Games and Exit menu. The first build uses original vector graphics and no dedicated sound effects. Music in Games remains available.
 
 Orbit is an original circular survival game with four modes: Orbit (classic), Hexagon, Chaos (faster and narrower gaps), and Zen (collision-free practice). Choose a mode with the wheel, then press Centre to start. Rotate clockwise or counterclockwise to stay inside the gaps. Sweep, Zigzag, Twin Gates, Spiral and Rush sequences vary the pace and steering challenge. In competitive modes a new pattern unlocks every 8 seconds, and play switches between them in short runs of 2–4 rings in a random order. Later on, Twin Gates and Spiral rings rotate in alternating directions and Sweep gaps drift back against you. Gaps narrow and speed keeps rising throughout. A streak counter and pulse reward successful dodges. Zen removes collisions and Rush sequences. Return pauses; Restart immediately retries the selected mode. Best survival times are saved for the three competitive modes. Existing Blocks and Breakout scores are preserved when upgrading. Orbit uses Arcade's existing Music in Games option; no dedicated soundtrack is included.
 

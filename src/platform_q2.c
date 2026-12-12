@@ -35,7 +35,8 @@ enum { SYS_FORK=4002,SYS_EXECVE=4011,SYS_WAIT4=4114,
 #define SOL_FIRMWARE "/mnt/data/ringnav-solitaire"
 #define SAVE_MAGIC 0x51324143u
 static ArcadeApp app;
-static u32 crush_saved_best;
+static u32 crush_saved_best,tempest_saved_best;
+#define TEMPEST_BEST "/mnt/mmc/.arcade/tempest.best"
 
 void *memset(void *dest,int value,__SIZE_TYPE__ length) {
     unsigned char *p=dest;
@@ -120,6 +121,9 @@ static int write_save(const char *path,const char *temp,const void *data,unsigne
     return 0;
 }
 static void save_games(void) {
+    if(app.best_tempest>tempest_saved_best &&
+       write_save(TEMPEST_BEST,TEMPEST_BEST ".new",&app.best_tempest,sizeof app.best_tempest))
+        tempest_saved_best=app.best_tempest;
     if(app.dirty)save();
     if(app.crush.game.best>crush_saved_best &&
        write_save(CRUSH_BEST,CRUSH_BEST ".new",&app.crush.game.best,sizeof app.crush.game.best))
@@ -309,6 +313,11 @@ int q2_main(int argc,char **argv) {
         u32 best=0;
         if(read_file(CRUSH_BEST,(char *)&best,sizeof best)==sizeof best)
             app.crush.game.best=crush_saved_best=best;
+    }
+    if(game==ARCADE_TEMPEST || game==ARCADE_MENU){
+        u32 best=0;
+        if(read_file(TEMPEST_BEST,(char *)&best,sizeof best)==sizeof best && best<=99999999u)
+            app.best_tempest=tempest_saved_best=best;
     }
     if(game!=ARCADE_MENU)app_launch(&app,game);
     if(game==ARCADE_DIAMOND || game==ARCADE_MENU){

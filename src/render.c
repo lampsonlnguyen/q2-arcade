@@ -155,7 +155,7 @@ static void popup(u32 *d,unsigned s,const ArcadeApp *a,const char *title,const c
 /* The in-app list, the firmware's own page when it starts Arcade: its rows, and its chosen row. */
 static void menu(u32*d,unsigned s,const ArcadeApp *a) {
     static const char*const names[]={"Sudoku","Bricks","Solitaire","Snake","Pong","Tetris","Breakout",
-        "Battleship","Minesweeper","8-Ball Pool","Orbit","Diamond Says","Diamond Bonded"};
+        "Battleship","Minesweeper","8-Ball Pool","Orbit","Diamond Says","Diamond Bonded","Tempest"};
     int first=app_menu_first(a),h=arcade_row_h(T);
     bar(d,s,"Arcade");
     for(int row=0;row<app_menu_visible(a)&&first+row<ARCADE_GAME_COUNT-ARCADE_SUDOKU;row++){
@@ -726,6 +726,78 @@ static void orbit_render(u32*d,unsigned s,const ArcadeApp*a){
         count(d,s,317,294,"Streak",o->combo,0xaab8ce,0xffffff,RIGHT);
     }
 }
+/* Original vector tube: a twelve-sided web with a claw on its outer rim. */
+typedef struct {int x,y;} TempestPoint;
+static TempestPoint tempest_point(int lane,int depth){
+    int a=lane*1024/TEMPEST_LANES;
+    int scale=120+depth*880/1000;
+    return (TempestPoint){TEMPEST_CX+original_cos(a)*112/65536*scale/1000,
+                         TEMPEST_CY+original_sin(a)*108/65536*scale/1000};
+}
+static TempestPoint tempest_mid(int lane,int depth){
+    TempestPoint a=tempest_point(lane,depth),b=tempest_point((lane+1)%TEMPEST_LANES,depth);
+    return (TempestPoint){(a.x+b.x)/2,(a.y+b.y)/2};
+}
+static void tempest_line(u32*d,unsigned s,TempestPoint a,TempestPoint b,u32 c,int thick){
+    stroke(d,s,a.x,a.y,b.x,b.y,c,thick);
+}
+static void tempest_render(u32*d,unsigned s,const ArcadeApp*a){
+    const Q2Tempest*g=&a->tempest;
+    static const u32 colors[]={0x39aaff,0xab83ff,0x39e6ba,0xff9965};
+    u32 web=colors[(g->wave-1u)%4u];
+    fill(d,s,0,0,SCREEN_W,SCREEN_H,0x050913);
+    bar(d,s,"Tempest");
+    count(d,s,28,38,"Score",g->score,0x9fb2d0,0xffffff,LEFT);
+    count(d,s,347,38,"Best",a->best_tempest,0x9fb2d0,0xffffff,RIGHT);
+    count(d,s,28,58,"Wave",g->wave,0x9fb2d0,0xffffff,LEFT);
+    count(d,s,347,58,"Lives",g->lives,0x9fb2d0,0xffdf58,RIGHT);
+    for(int i=0;i<TEMPEST_LANES;i++){
+        int next=(i+1)%TEMPEST_LANES;
+        tempest_line(d,s,tempest_point(i,0),tempest_point(i,1000),web,1);
+        for(int z=0;z<=1000;z+=200)
+            tempest_line(d,s,tempest_point(i,z),tempest_point(next,z),web,z==1000?2:1);
+    }
+    TempestPoint p=tempest_point(g->lane,1000),q=tempest_point((g->lane+1)%TEMPEST_LANES,1000);
+    tempest_line(d,s,p,q,0xffe16a,3);
+    for(int i=0;i<TEMPEST_SHOTS;i++){
+        const TempestShot*b=&g->shots[i];
+        if(!b->active)continue;
+        int end=b->depth+65;if(end>1000)end=1000;
+        tempest_line(d,s,tempest_mid(b->lane,b->depth),tempest_mid(b->lane,end),0xfff6a2,2);
+    }
+    for(int i=0;i<TEMPEST_ENEMIES;i++){
+        const TempestEnemy*e=&g->enemies[i];if(!e->active)continue;
+        TempestPoint v=tempest_mid(e->lane,e->depth);
+        int size=3+e->depth/150;
+        u32 c=e->kind?0xff598b:0xffb23d;
+        if(e->kind){
+            stroke(d,s,v.x-size,v.y-size,v.x+size,v.y+size,c,2);
+            stroke(d,s,v.x+size,v.y-size,v.x-size,v.y+size,c,2);
+            stroke(d,s,v.x-size,v.y-size,v.x+size,v.y-size,c,1);
+            stroke(d,s,v.x-size,v.y+size,v.x+size,v.y+size,c,1);
+        }else{
+            stroke(d,s,v.x,v.y-size,v.x+size,v.y,c,2);
+            stroke(d,s,v.x+size,v.y,v.x,v.y+size,c,2);
+            stroke(d,s,v.x,v.y+size,v.x-size,v.y,c,2);
+            stroke(d,s,v.x-size,v.y,v.x,v.y-size,c,2);
+        }
+    }
+    /* Claw spans the selected rim segment; inward prongs point down its lane. */
+    TempestPoint left={(3*p.x+q.x)/4,(3*p.y+q.y)/4};
+    TempestPoint right={(p.x+3*q.x)/4,(p.y+3*q.y)/4};
+    TempestPoint inner=tempest_mid(g->lane,850);
+    u32 ship=g->invulnerable_ms&&(g->invulnerable_ms/100u)%2u?0x998745:0xfff4a1;
+    tempest_line(d,s,left,right,ship,3);
+    tempest_line(d,s,left,inner,ship,2);
+    tempest_line(d,s,right,inner,ship,2);
+    if(g->ready||g->intermission_ms){
+        fill(d,s,83,133,209,77,0x10182b);
+        border(d,s,83,133,209,77,web);
+        text(d,s,187,139,29,g->ready?"TEMPEST":"WAVE CLEARED",0xffe16a,BAR,MID);
+        text(d,s,187,174,25,g->ready?"Centre to start":"Next wave incoming",0xffffff,CAPTION,MID);
+    }
+    text(d,s,187,297,18,"Wheel: steer   Centre: fire   Back: pause",0xb4c7e3,CAPTION,MID);
+}
 void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
     if(a->view==VIEW_PLAY && a->game==ARCADE_CRUSH){
         crush_render(&a->crush,d,s);
@@ -746,6 +818,7 @@ void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
     else if(a->game==ARCADE_BATTLE)battleship(d,s,a);
     else if(a->game==ARCADE_POOL)pool_render(d,s,a);
     else if(a->game==ARCADE_ORBIT)orbit_render(d,s,a);
+    else if(a->game==ARCADE_TEMPEST)tempest_render(d,s,a);
     else minesweeper(d,s,a);
     dimmed=0;
     if(a->view==VIEW_PAUSE) {
