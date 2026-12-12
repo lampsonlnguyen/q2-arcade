@@ -1,0 +1,83 @@
+name: Capture Arcade gameplay for README
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/readme-screenshots.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y gcc make python3-pil
+      - name: Build and capture actual game renderer
+        run: |
+          make build/crush/sprites.inc
+          mkdir -p build/captures docs/screenshots
+          cc -O2 -std=c11 -Isrc -Icore -Ibuild/crush -o build/capture-covers tools/capture_covers.c src/browse.c src/app.c src/render.c src/theme.c src/diamond/diamond.c core/*.c games/diamond-crush/src/app.c games/diamond-crush/src/game.c games/diamond-crush/src/render.c
+          ./build/capture-covers build/captures
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          files=list(Path('build/captures').glob('*.ppm'))
+          assert len(files)==14, len(files)
+          for p in files:
+              im=Image.open(p)
+              assert im.size==(375,320), im.size
+              im.save(Path('docs/screenshots')/(p.stem+'.png'))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arcade-readme-screenshots
+          path: docs/screenshots/*.png
+          if-no-files-found: error
+  publish:
+    needs: render
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: arcade-readme-screenshots
+          path: docs/screenshots
+      - name: Add screenshot gallery and commit
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          readme=Path('README.md')
+          text=readme.read_text()
+          marker='<!-- arcade-screenshots -->'
+          end='<!-- /arcade-screenshots -->'
+          images=sorted(Path('docs/screenshots').glob('*.png'))
+          assert len(images)==14
+          section=marker+'\n## Screenshots\n\nActual 375 × 320 gameplay frames from the native Arcade renderer (host capture).\n\n'
+          for i,p in enumerate(images):
+              if i%3==0: section+='<p align="center">\n'
+              section+=f'  <img src="{p.as_posix()}" width="240" alt="{p.stem.replace("-", " ").title()} gameplay">\n'
+              if i%3==2 or i==len(images)-1: section+='</p>\n\n'
+          section+=end+'\n\n'
+          if marker in text:
+              assert end in text
+              start=text.index(marker)
+              finish=text.index(end,start)+len(end)
+              text=text[:start]+section+text[finish:].lstrip('\n')
+          else:
+              anchor='## Development roadmap'
+              assert anchor in text
+              text=text.replace(anchor,section+anchor,1)
+          readme.write_text(text)
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add README.md docs/screenshots/*.png
+          if ! git diff --cached --quiet; then
+            git commit -m 'docs: capture all Arcade games for README'
+            git push origin HEAD:main
+          fi
