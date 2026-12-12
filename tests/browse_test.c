@@ -31,7 +31,7 @@ int main(void){
         app.option=2;assert(app_input(&app,"k u 218")&&app.quit);
     }
     assert(!strstr(pos,"screen\t"));
-    assert(!strcmp(pos,"\tDiamond Crush\t\t\t\nswitch\tmusic\tMusic in Games\toff\t\t\n"));
+    assert(!strcmp(pos,"\tDiamond Bonded\t\t\t\nswitch\tmusic\tMusic in Games\toff\t\t\n"));
     assert(arcade_menu_reply("Q2SPOT/1\n7\tmusic\n",out,sizeof out,&music)&&music==1);
     assert(!strcmp(out,"Q2SPOT/1\n7\tok\t\t\n"));
     assert(arcade_menu_reply("Q2SPOT/1\n8\tmenu\n",out,sizeof out,&music)&&strstr(out,"Music in Games\ton\t"));
