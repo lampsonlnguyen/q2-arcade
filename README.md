@@ -1,6 +1,6 @@
 # Q2 Arcade — downloadable game collection for Shanling Q2
 
-Q2 Arcade brings **Sudoku**, **Bricks**, **Solitaire**, **Snake**, **Pong**, **Tetris**, **Breakout**, **Battleship**, **Minesweeper**, **8-Ball Pool**, **Orbit**, **Diamond Says**, **Diamond Bonded**, and **Tempest** to Q2 Pod as one optional SD-card application.
+Q2 Arcade brings **Sudoku**, **Bricks**, **Solitaire**, **Snake**, **Pong**, **Tetris**, **Breakout**, **Battleship**, **Minesweeper**, **8-Ball Pool**, **Orbit**, **Diamond Says**, **Diamond Bonded**, **Tempest**, and **Mahjong** to Q2 Pod as one optional SD-card application.
 
 The original Pong/Blocks/Breakout gameplay cores and the portable framework are migrated from [`q2-pod/new-builtin-games`](https://github.com/lampsonlnguyen/q2-pod/tree/new-builtin-games). Unlike the original firmware version, these games are self-contained in one MIPS card executable with a launcher, Q2 framebuffer renderer and input-socket client.
 
@@ -63,11 +63,11 @@ If you installed an older build, rename the SD-card folder `.q2-arcade` to `.arc
 
 ### Game covers
 
-The 14 editable JPEGs are checked in under `assets/covers/`, named by game URI. Replace a cover with a 128 x 128 RGB JPEG to customize it. The build validates the complete inventory and copies the exact JPEG bytes to the native FNV-1a artwork filename. There is no cover generation or font dependency in the normal build.
+The 15 editable JPEGs are checked in under `assets/covers/`, named by game URI. Replace a cover with a 128 x 128 RGB JPEG to customize it. The build validates the complete inventory and copies the exact JPEG bytes to the native FNV-1a artwork filename. There is no cover generation or font dependency in the normal build.
 
 ### Controls
 
-The native Q2 Pod launcher contains fourteen games. On firmware advertising `covers`, select **Cover Flow** at the top of Arcade to browse every game with a dedicated illustrated game cover (128 x 128 JPEG) from [assets/covers](assets/covers). Turn the wheel or swipe, press Centre or tap the centred cover to launch, and press Return to go back to the ordinary list. Music in Games remains in the list; older firmware retains the existing list without the Cover Flow entry. No separate on-device renderer or image decoder is needed. Turn the wheel to scroll and press Centre to open a game. The firmware draws the list, status bar, theme and transitions. Touch selection is also supported.
+The native Q2 Pod launcher contains fifteen games. On firmware advertising `covers`, select **Cover Flow** at the top of Arcade to browse every game with a dedicated illustrated game cover (128 x 128 JPEG) from [assets/covers](assets/covers). Turn the wheel or swipe, press Centre or tap the centred cover to launch, and press Return to go back to the ordinary list. Music in Games remains in the list; older firmware retains the existing list without the Cover Flow entry. No separate on-device renderer or image decoder is needed. Turn the wheel to scroll and press Centre to open a game. The firmware draws the list, status bar, theme and transitions. Touch selection is also supported.
 
 | Game | Controls | Goal |
 | --- | --- | --- |
@@ -84,6 +84,9 @@ The native Q2 Pod launcher contains fourteen games. On firmware advertising `cov
 | Diamond Says | Centre starts and selects, wheel changes pads, or tap a pad | Repeat the growing sequence |
 | Diamond Bonded | Wheel and Centre or touch/swipe | Match three or more, chain combos |
 | Tempest | Wheel around the rim, Centre to fire, touch to aim/fire | Survive escalating waves of tunnel enemies |
+| Mahjong | Wheel and Centre or tap free tiles; menu for hint, undo, shuffle | Clear all 32 matching pairs |
+
+[Mahjong](https://github.com/lampsonlnguyen/q2-majhong/tree/8e237c43364d7d717b2353667dafde778f2b6ce3) is game 15, retaining the original two-layer 64-tile solitaire board, artwork, hints, undo, shuffle and new-game confirmation. Arcade uses firmware wheel sensitivity, saves progress atomically in `.arcade/mahjong.state`, and can migrate a valid standalone `.mahjong/state` save. The original source, tests and notices are in `games/mahjong`.
 
 [Diamond Says](https://github.com/lampsonlnguyen/q2-simon-says/tree/f6071c8) joins Arcade as game 12. This tribute to DiamondBond keeps the four Q2 colours, thinking cat, themed pop-ups and optional MCU clicks from v1.2.1. Back pauses during play. Choose Continue, Sound or Quit, or press Back again to return to Arcade. On the title or results screen, Back returns directly to Arcade.
 

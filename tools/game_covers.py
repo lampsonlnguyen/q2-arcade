@@ -43,6 +43,7 @@ COVERS = {
  "diamond-says": ("#33234c","#ffa2d2","DIAMOND|SAYS"),
  "diamond-crush": ("#45204a","#f2b0ff","DIAMOND|BONDED"),
  "tempest": ("#162745","#73f4ea","TEMPEST"),
+ "mahjong": ("#103b35","#f2d489","MAHJONG"),
 }
 FONT="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
@@ -173,6 +174,19 @@ def draw_cover(uri):
         for x,y in [(98,183),(276,139),(204,250)]:
             d.line((x-8,y,x+8,y),fill="#ffffff",width=3)
             d.line((x,y-8,x,y+8),fill="#ffffff",width=3)
+    elif uri=="mahjong":
+        for x,y,face in [(91,126,"dots"),(155,99,"bamboo"),(220,133,"dots")]:
+            d.rounded_rectangle((x+4,y+10,x+76,y+116),radius=10,fill="#081f20")
+            d.rounded_rectangle((x,y+5,x+72,y+110),radius=9,fill="#bb8a49")
+            d.rounded_rectangle((x,y,x+72,y+100),radius=9,fill="#fff5dd")
+            if face=="dots":
+                for dx,dy in [(19,25),(52,25),(35,50),(19,75),(52,75)]:
+                    d.ellipse((x+dx-8,y+dy-8,x+dx+8,y+dy+8),fill="#b53c45" if dy==50 else "#176e63")
+                    d.ellipse((x+dx-3,y+dy-3,x+dx+3,y+dy+3),fill="#fff5dd")
+            else:
+                for dx in (17,36,55):
+                    d.rounded_rectangle((x+dx-5,y+25,x+dx+5,y+75),radius=3,fill="#16795d")
+                    for dy in (36,54,68):d.line((x+dx-6,y+dy,x+dx+6,y+dy),fill="#f2d489",width=2)
     elif uri=="tempest":
         for r in (30,58,86,112):
             pts=[(192+r*math.cos(math.tau*i/10),183+r*.72*math.sin(math.tau*i/10)) for i in range(10)]
