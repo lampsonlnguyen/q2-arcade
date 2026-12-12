@@ -51,13 +51,10 @@ $(CARD)/LICENSE.txt: LICENSE
 $(ART_FILES) &: tools/icons.py
 	$(PYTHON) tools/icons.py --output $(CARD)
 
-# Real gameplay thumbnails, generated on the build host (Pillow already required for sprites).
-build/cover-capture: tools/capture_covers.c $(SOURCES) src/browse.c src/browse.h src/app.h src/font.h src/theme.h $(wildcard core/*.h) $(DIAMOND_HEADERS) $(CRUSH_HEADERS) build/crush/sprites.inc
+# Original illustrated covers, generated on the build host.
+build/covers.stamp: tools/game_covers.py src/browse.c
 	mkdir -p $(@D)
-	$(CC) $(CFLAGS) -std=c11 -Isrc -Icore -Ibuild/crush -o $@ tools/capture_covers.c $(SOURCES) src/browse.c
-
-build/covers.stamp: build/cover-capture tools/game_covers.py
-	$(PYTHON) tools/game_covers.py --renderer build/cover-capture --output $(CARD)/covers
+	$(PYTHON) tools/game_covers.py --output $(CARD)/covers
 	touch $@
 
 $(CARD)/run: run
