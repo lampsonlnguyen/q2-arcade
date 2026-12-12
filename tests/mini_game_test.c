@@ -2,33 +2,6 @@
 #include "mini_games.h"
 #include <assert.h>
 #include <stdio.h>
-static int select_turn(Q2Mini *g){return mini_select(g);}
-static void battle(void){
-    Q2Mini g;mini_init(&g,MINI_BATTLE,42);
-    assert(g.target==8&&g.lives==26);
-    int count=0;for(int y=0;y<6;y++)for(int x=0;x<6;x++)count+=g.ships[y][x];
-    assert(count==8);
-    assert(select_turn(&g));assert(g.moves==1);
-    assert(!select_turn(&g));assert(g.moves==1);
-    /* Every ship has an ID, and an eventual sink can be identified. */
-    for(int id=1;id<=4;id++){
-        int found=0;
-        for(int y=0;y<6;y++)for(int x=0;x<6;x++)if(g.ship_id[y][x]==id)found++;
-        assert(found==g.ship_length[id-1]);
-    }
-}
-static void sinking(void){
-    Q2Mini g;mini_init(&g,MINI_BATTLE,42);
-    /* All segments of one small ship must raise a SUNK event. */
-    int last=-1;
-    for(int y=0;y<6;y++)for(int x=0;x<6;x++)
-        if(g.ship_id[y][x]==4)last=y*6+x;
-    assert(last>=0);
-    g.cursor=last;
-    assert(select_turn(&g));
-    assert(g.last_result==3&&g.ship_hits[3]==1);
-    assert(!select_turn(&g)); /* duplicate shots cannot consume ammo */
-}
 static void minesweeper(void){
     Q2Mini g;mini_init(&g,MINI_MINES,7);
     assert(g.kind==MINI_MINES&&g.mine_total==10&&g.cursor==40&&!g.started);
@@ -137,7 +110,7 @@ static void minesweeper(void){
     assert(mines==40);
 }
 int main(void){
-    battle();sinking();minesweeper();
+    minesweeper();
     puts("Handheld mini-game tests passed");
     return 0;
 }

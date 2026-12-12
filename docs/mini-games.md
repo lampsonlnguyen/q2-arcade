@@ -1,7 +1,8 @@
 # Q2 Arcade handheld games: rules and graphics
 
-This release replaces the first-pass generic grid/rectangle implementations of
-Battleship and Minesweeper.
+This page covers Minesweeper. Battleship, which this page also described, was
+replaced by Asteroids in 2.4 (`core/asteroids_core.c`, an original adaptation of
+Atari's 1979 arcade rules; no code or art was taken from any version).
 
 ## Open-source code studied
 
@@ -10,12 +11,6 @@ runtime dependencies. Q2 Arcade's implementation is a new compact C adaptation
 built for the embedded Q2 card runtime; we did not import assets, frameworks,
 network functions, UI libraries or large source trees.
 
-- **Battleship:** [sehundpark/battleship](https://github.com/sehundpark/battleship),
-  MIT license. Studied validating ship placement, individual ship IDs, tracking
-  successful attacks and checking when each ship is sunk. Q2 uses a 6x6
-  single-player search challenge with 4 ships of lengths 3, 2, 2, and 1.
-  Every hidden ship has its own hit counter, so a player can be told when a
-  particular ship sinks. The player gets 26 shots.
 - **Minesweeper:** [Rockbox `apps/plugins/minesweeper.c`](https://github.com/Rockbox/rockbox/blob/master/apps/plugins/minesweeper.c),
   GPL-2.0-or-later, by Antoine Cellerier (2004-2006). Studied tile state
   (mine / flag / known / neighbour count), placing mines away from the first
@@ -35,9 +30,6 @@ not been bundled.
 All artwork is rendered directly to the framebuffer using bounded integer
 pixel primitives in `src/render.c`:
 
-- Battleship: teal patterned ocean, a ship silhouette, visible shot splashes,
-  red/orange hit markers, and steel ship segments revealed when sunk or at game
-  end. The game displays hits, remaining torpedoes, and sink notifications.
 - Minesweeper: a 9x9 grid, its uncovered cells the page's color, with a gold cursor,
   classic coloured neighbour counts, red flags, and spiked mines revealed on
   loss (the mine hit is highlighted red); the HUD shows mines remaining and

@@ -7,7 +7,7 @@ int main(void){
     char out[1024];int music=0;
     size_t n=arcade_menu_reply("Q2SPOT/1\n42\tmenu\t\t\n",out,sizeof out,&music,0);
     assert(n==strlen(out)&&n>0);
-    const char *expected[]={"sudoku","bricks","solitaire","snake","pong","tetris","breakout","battleship","minesweeper","pool","orbit","diamond-says","diamond-crush","tempest","mahjong"};
+    const char *expected[]={"sudoku","bricks","solitaire","snake","pong","tetris","breakout","asteroids","minesweeper","pool","orbit","diamond-says","diamond-crush","tempest","mahjong"};
     const char *pos=out;
     for(int i=0;i<15;i++){
         const char *row=strstr(pos,expected[i]);assert(row&&row>pos);

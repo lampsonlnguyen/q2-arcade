@@ -1,6 +1,7 @@
 /* Host-only integration tests for the downloadable card app's input contract. */
 #include "../src/app.h"
 #include <assert.h>
+#include <string.h>
 #include <stdio.h>
 
 static void test_launcher(void) {
@@ -66,32 +67,71 @@ static void test_breakout(void) {
     assert(a.view==VIEW_PAUSE && !app_animated(&a));
 }
 static void test_handheld(void) {
-    static const int kinds[] = {ARCADE_BATTLE, ARCADE_MINES};
-    for(unsigned i=0;i<sizeof kinds/sizeof kinds[0];i++) {
-        ArcadeApp a;
-        app_init(&a,31,0,0);
-        for(int n=0;n<kinds[i]-ARCADE_SUDOKU;n++)
-            assert(app_input(&a,"w -28"));
-        assert(a.selection==kinds[i]-ARCADE_SUDOKU);
-        assert(app_input(&a,"k u 218"));
-        assert(a.game==kinds[i] && a.view==VIEW_PLAY);
-        assert(a.mini.kind==kinds[i]-ARCADE_BATTLE);
-        assert(app_input(&a,"w -50"));
-        if(kinds[i]==ARCADE_BATTLE) {
-            assert(app_input(&a,"k u 218"));
-            assert(a.mini.moves>0);
-        } else {
-            assert(a.mini.ready&&a.mines_level==MS_INTERMEDIATE);
-            assert(app_input(&a,"k u 218")&&app_input(&a,"k u 218"));
-            assert(app_animated(&a));
-            for(int t=0;t<10;t++)assert(app_tick(&a,100));
-            assert(a.mini.elapsed_s==2);
-        }
-        assert(app_input(&a,"k u 170"));
-        assert(a.view==VIEW_PAUSE);
-        assert(app_input(&a,"k u 170"));
-        assert(a.view==VIEW_SELECT);
-    }
+    ArcadeApp a;
+    app_init(&a,31,0,0);
+    for(int n=0;n<ARCADE_MINES-ARCADE_SUDOKU;n++)assert(app_input(&a,"w -28"));
+    assert(a.selection==ARCADE_MINES-ARCADE_SUDOKU);
+    assert(app_input(&a,"k u 218")&&a.game==ARCADE_MINES&&a.view==VIEW_PLAY);
+    assert(app_input(&a,"w -50"));
+    assert(a.mini.ready&&a.mines_level==MS_INTERMEDIATE);
+    assert(app_input(&a,"k u 218")&&app_input(&a,"k u 218"));
+    assert(app_animated(&a));
+    for(int t=0;t<10;t++)assert(app_tick(&a,100));
+    assert(a.mini.elapsed_s==2);
+    assert(app_input(&a,"k u 170")&&a.view==VIEW_PAUSE);
+    assert(app_input(&a,"k u 170")&&a.view==VIEW_SELECT);
+}
+static void test_asteroids(void){
+    ArcadeApp a;app_init(&a,5,0,0);
+    assert(app_launch(&a,ARCADE_ASTEROIDS)&&a.asteroids.ready&&app_animated(&a));
+    assert(app_tick(&a,100)); /* the title drifts */
+    assert(!app_input(&a,"w -50")); /* no turning on the title */
+    assert(!app_input(&a,"k d 218")&&app_input(&a,"k u 218")&&!a.asteroids.ready);
+    Q2Asteroids *g=&a.asteroids;
+    assert(g->alive&&g->lives==3&&g->angle==768);
+    /* wheel turns: clockwise is negative travel; a quarter turn of the wheel, a quarter turn */
+    assert(app_input(&a,"w -50")&&g->angle==(768+256)%1024);
+    assert(app_input(&a,"w 50")&&g->angle==768);
+    /* Centre held fires repeatedly, up to four shots on screen */
+    for(int i=0;i<AST_ROCKS;i++)g->rocks[i].size=0;
+    g->wave_ms=1;g->invulnerable_ms=0;
+    assert(app_input(&a,"k d 218")&&g->firing&&g->shots[0].life);
+    for(int i=0;i<55;i++)app_tick(&a,10);
+    int live=0;for(int i=0;i<AST_SHOTS;i++)live+=g->shots[i].life!=0;
+    assert(live==AST_SHOTS);
+    assert(!app_input(&a,"k u 218")&&!g->firing);
+    /* a finger on the field thrusts, lifting it stops; the bar tap is Back */
+    int y=g->y;
+    assert(app_input(&a,"t d 187 200")&&g->thrust);
+    for(int i=0;i<30;i++)app_tick(&a,10);
+    assert(g->y<y&&g->vy<0);
+    assert(app_input(&a,"t u 187 200")&&!g->thrust);
+    char warp[40];snprintf(warp,sizeof warp,"t d %d %d",AST_WARP_X+5,AST_WARP_Y+5);
+    assert(app_input(&a,warp)&&g->hyper_ms&&!g->thrust);
+    assert(!app_input(&a,warp)); /* cooling down */
+    assert(app_input(&a,"t u 300 10")&&a.view==VIEW_PAUSE);
+    assert(app_input(&a,"k u 218")&&a.view==VIEW_PLAY);
+    /* a hit scores and splits; the high score follows */
+    for(int i=0;i<60;i++)app_tick(&a,10);
+    for(int i=0;i<AST_SHOTS;i++)g->shots[i].life=0;
+    g->rocks[0]=(AstRock){g->x+40*256,g->y,0,0,3,0,0,1u};
+    g->angle=0;g->fire_ms=0;g->invulnerable_ms=0;
+    assert(app_input(&a,"k d 218"));app_input(&a,"k u 218");
+    for(int i=0;i<20;i++)app_tick(&a,10);
+    int medium=0;for(int i=0;i<AST_ROCKS;i++)medium+=g->rocks[i].size==2;
+    assert(g->score==20&&medium==2&&a.best_asteroids==20);
+    /* losing the last ship ends the game */
+    for(int i=0;i<AST_ROCKS;i++)g->rocks[i].size=0;
+    g->lives=1;g->invulnerable_ms=0;g->hyper_ms=0;g->alive=1;
+    g->rocks[0]=(AstRock){g->x,g->y,0,0,2,0,0,1u};
+    for(int i=0;i<400&&a.view==VIEW_PLAY;i++)app_tick(&a,10);
+    assert(g->ended&&a.view==VIEW_OVER&&!g->lives);
+    assert(app_input(&a,"k u 218")&&a.view==VIEW_PLAY&&!g->ready&&g->lives==3&&g->score==0);
+    /* with the buttons: Right held thrusts, Left warps, Play pauses */
+    assert(app_input(&a,"k d 223")&&g->thrust&&app_input(&a,"k u 223")&&!g->thrust);
+    g->invulnerable_ms=0;
+    assert(app_input(&a,"k u 222")&&g->hyper_ms);
+    assert(app_input(&a,"k u 171")&&a.view==VIEW_PAUSE);
 }
 static void test_wheel_sensitivity(void){
     ArcadeApp a;app_init(&a,1,0,0);
@@ -370,7 +410,7 @@ int main(void) {
     assert(app_input(&pool,"k u 218")&&pool.runner.status==Q2_GAME_RUNNING);
     assert(ARCADE_GAME_COUNT-ARCADE_SUDOKU==15);
     test_wheel_sensitivity();
-    test_launcher();test_blocks();test_breakout();test_handheld();
+    test_launcher();test_blocks();test_breakout();test_handheld();test_asteroids();test_asteroids();
     puts("Q2 Arcade card-app input and game integration tests passed");
     return 0;
 }

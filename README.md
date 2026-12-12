@@ -1,6 +1,6 @@
 # Q2 Arcade — downloadable game collection for Shanling Q2
 
-Q2 Arcade brings **Sudoku**, **Bricks**, **Solitaire**, **Snake**, **Pong**, **Tetris**, **Breakout**, **Battleship**, **Minesweeper**, **8-Ball Pool**, **Orbit**, **Diamond Says**, **Diamond Bonded**, **Tempest**, and **Mahjong** to Q2 Pod as one optional SD-card application.
+Q2 Arcade brings **Sudoku**, **Bricks**, **Solitaire**, **Snake**, **Pong**, **Tetris**, **Breakout**, **Asteroids**, **Minesweeper**, **8-Ball Pool**, **Orbit**, **Diamond Says**, **Diamond Bonded**, **Tempest**, and **Mahjong** to Q2 Pod as one optional SD-card application.
 
 The original Pong/Blocks/Breakout gameplay cores and the portable framework are migrated from [`q2-pod/new-builtin-games`](https://github.com/lampsonlnguyen/q2-pod/tree/new-builtin-games). Unlike the original firmware version, these games are self-contained in one MIPS card executable with a launcher, Q2 framebuffer renderer and input-socket client.
 
@@ -10,7 +10,7 @@ The original Pong/Blocks/Breakout gameplay cores and the portable framework are 
 Actual 375 × 320 gameplay frames from the native Arcade renderer (host capture).
 
 <p align="center">
-  <img src="docs/screenshots/battleship.png" width="240" alt="Battleship gameplay">
+  <img src="docs/screenshots/asteroids.png" width="240" alt="Asteroids gameplay">
   <img src="docs/screenshots/breakout.png" width="240" alt="Breakout gameplay">
   <img src="docs/screenshots/bricks.png" width="240" alt="Bricks gameplay">
 </p>
@@ -78,7 +78,7 @@ The native Q2 Pod launcher contains fifteen games. On firmware advertising `cove
 | Pong | Wheel or Left/Right moves paddle | Outscore the CPU |
 | Tetris | Wheel rotates, Left/Right moves, Play soft-drops, Centre hard-drops | Clear rows |
 | Breakout | Wheel or Left/Right moves paddle, Centre launches | Break all bricks |
-| Battleship | Wheel selects a cell, Centre fires, or tap a cell | Sink four hidden ships (eight segments) in 26 shots |
+| Asteroids | Wheel turns the ship, hold Centre to fire, hold a finger on the screen to thrust, tap Warp for hyperspace (with the buttons: hold Right to thrust, Left warps, Play pauses) | Clear each wave of rocks and saucers without losing your ships |
 | Minesweeper | Wheel moves along the rows, Left/Right move up/down a row, or tap a cell; Centre uncovers (or chords a number), Play cycles flag/?; tap the face for a new game | Clear Beginner (9×9, 10), Intermediate (16×16, 40) or Expert (30×16, 99) |
 | Orbit | Wheel selects mode / steers, Centre starts, Left/Right steps | Dodge shrinking rings |
 | Diamond Says | Centre starts and selects, wheel changes pads, or tap a pad | Repeat the growing sequence |
@@ -91,6 +91,8 @@ The native Q2 Pod launcher contains fifteen games. On firmware advertising `cove
 [Diamond Says](https://github.com/lampsonlnguyen/q2-simon-says/tree/f6071c8) joins Arcade as game 12. This tribute to DiamondBond keeps the four Q2 colours, thinking cat, themed pop-ups and optional MCU clicks from v1.2.1. Back pauses during play. Choose Continue, Sound or Quit, or press Back again to return to Arcade. On the title or results screen, Back returns directly to Arcade.
 
 Arcade imports a higher standalone best from `.diamond-says/best` and saves it to `.arcade/diamond-says.best`. Keep the standalone folder through the first launch to transfer your score. The game runs entirely inside Arcade.
+
+Asteroids replaces Battleship from 2.4. It follows Atari's 1979 arcade rules in glowing vector lines: large rocks split into two medium and medium into two small (20, 50 and 100 points), at most four of your shots fly at once, the ship keeps its momentum with a little drag and wraps round the edges, and hyperspace drops you somewhere random. A large saucer (200) fires at random and a small one (1,000) aims at you, more accurately as your score grows. You start with three ships, earn another every 10,000 points, and each wave adds a rock. A lost ship returns to the centre once it is clear. The best score is saved in `.arcade/asteroids.best`.
 
 Minesweeper is styled after the Windows XP game: grey bevelled window, red LED mine counter and timer, a face button (cool on a win, crossed out on a mine), classic number colours, flags and question marks. Choose a level when it opens (it is remembered). The first click always opens an area. Centre on an uncovered number whose flags are all placed uncovers its other neighbours (chording). Flags may outnumber mines, so the counter can go negative. A lost board shows every mine, the one you hit in red and wrong flags crossed out; it stays on screen until you press Centre or tap it. Expert scrolls sideways around the cursor. The fastest time for each level is saved.
 
@@ -147,7 +149,8 @@ The distributable file is **`dist/q2-arcade.zip`**. There is no requirement for 
 
 - `core/arcade_core.c/.h` — portable Pong and Blocks logic.
 - `core/breakout_core.c/.h` — portable Breakout logic.
-- `core/mini_games.c/.h` — Battleship and Minesweeper rules.
+- `core/mini_games.c/.h` — Minesweeper rules.
+- `core/asteroids_core.c/.h` — Asteroids rules and physics.
 - `core/game_framework.c/.h` — shared lifecycle, input, update callback infrastructure.
 - `src/app.c/.h` — arcade launcher and input/update adapters.
 - `src/theme.c/.h` — Q2 Pod's look: the theme, accent, Light Mode, card theme and pop-up colors.

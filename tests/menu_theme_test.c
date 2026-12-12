@@ -19,6 +19,15 @@ static int count_color(uint32_t color) {
         n+=(frame[i]&0xffffffu)==color;
     return n;
 }
+/* pixels at least this bright in every channel: antialiased vector cores */
+static int count_bright(unsigned floor) {
+    int n=0;
+    for(int i=0;i<SCREEN_W*SCREEN_H;i++){
+        uint32_t c=frame[i];
+        n+=(c>>16&255)>=floor&&(c>>8&255)>=floor&&(c&255)>=floor;
+    }
+    return n;
+}
 static void diamond_game(void) {
     ArcadeApp a;
     app_init(&a,88,0,0);
@@ -44,11 +53,16 @@ static void game_art(void) {
     ArcadeApp app;
     app_init(&app,88,0,0);
     app.view=VIEW_PLAY;
-    app.game=ARCADE_BATTLE;
-    mini_init(&app.mini,MINI_BATTLE,12);
+    app.game=ARCADE_ASTEROIDS;
+    ast_init(&app.asteroids,12,0);
+    app.asteroids.invulnerable_ms=0;
     app_render(&app,frame,SCREEN_H);
-    assert(count_color(0x075070)>10); /* sea */
-    assert(count_color(0x9ebbc4)>10); /* ship */
+    assert(count_color(0x02040a)>60000); /* deep space */
+    int lit=count_bright(0xb0);
+    assert(lit>300); /* rock outlines, the ship and the score */
+    app.asteroids.alive=0;app.asteroids.respawn_ms=1000;
+    app_render(&app,frame,SCREEN_H);
+    assert(count_bright(0xb0)<lit); /* the ship was drawn */
     app.game=ARCADE_MINES;
     mini_init(&app.mini,MINI_MINES,12);
     app_render(&app,frame,SCREEN_H);

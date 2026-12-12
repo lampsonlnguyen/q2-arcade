@@ -13,13 +13,13 @@ int main(int argc,char **argv){
         if(!uri)return 1;
         app_init(&app,42,0,0);
         if(!app_launch(&app,game))return 1;
-        if(game==ARCADE_MINES||game==ARCADE_ORBIT||game==ARCADE_TEMPEST)
+        if(game==ARCADE_MINES||game==ARCADE_ORBIT||game==ARCADE_TEMPEST||game==ARCADE_ASTEROIDS)
             app_input(&app,"k u 218");
         if(game==ARCADE_DIAMOND){
             app_input(&app,"k d 218");
             for(int i=0;i<150&&app.diamond.phase!=DS_INPUT;++i)app_tick(&app,17);
         }
-        if(game==ARCADE_TEMPEST||game==ARCADE_ORBIT)
+        if(game==ARCADE_TEMPEST||game==ARCADE_ORBIT||game==ARCADE_ASTEROIDS)
             for(int i=0;i<30;++i)app_tick(&app,17);
         app_render(&app,frame,SCREEN_H);
         char path[1024];

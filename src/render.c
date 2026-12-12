@@ -155,7 +155,7 @@ static void popup(u32 *d,unsigned s,const ArcadeApp *a,const char *title,const c
 /* The in-app list, the firmware's own page when it starts Arcade: its rows, and its chosen row. */
 static void menu(u32*d,unsigned s,const ArcadeApp *a) {
     static const char*const names[]={"Sudoku","Bricks","Solitaire","Snake","Pong","Tetris","Breakout",
-        "Battleship","Minesweeper","8-Ball Pool","Orbit","Diamond Says","Diamond Bonded","Tempest","Mahjong"};
+        "Asteroids","Minesweeper","8-Ball Pool","Orbit","Diamond Says","Diamond Bonded","Tempest","Mahjong"};
     int first=app_menu_first(a),h=arcade_row_h(T);
     bar(d,s,"Arcade");
     for(int row=0;row<app_menu_visible(a)&&first+row<ARCADE_GAME_COUNT-ARCADE_SUDOKU;row++){
@@ -230,60 +230,161 @@ static void stroke(u32*d,unsigned s,int x0,int y0,int x1,int y1,u32 color,int th
         if(e<dx){err+=dx;y0+=sy;}
     }
 }
-static void ocean(u32*d,unsigned s,int x,int y,int w,int h){
-    fill(d,s,x,y,w,h,0x075070);
-    for(int j=0;j<h;j+=18){
-        fill(d,s,x,y+j,w,8,(j/18)%2?0x0e617f:0x0a5777);
-        for(int i=8+(j%23);i<=w-17;i+=33)
-            fill(d,s,x+i,y+j+5,17,1,0x278ca2);
+/* Asteroids: glowing antialiased vector lines on black, like the 1979
+ * cabinet's monitor. Coordinates in 1/16 px; the field wraps, so a shape
+ * near an edge is drawn again on the far side. */
+static int ast_clip_top;
+static void ast_plot(u32*d,unsigned s,int x,int y,u32 c,int alpha){
+    if(x<0||x>=SCREEN_W||y<ast_clip_top||y>=SCREEN_H||alpha<=0)return;
+    dab(d,s,x,y,c,(unsigned)(alpha>255?255:alpha));
+}
+static void ast_wu(u32*d,unsigned s,int x0,int y0,int x1,int y1,u32 c,int alpha){
+    int steep=(y1>y0?y1-y0:y0-y1)>(x1>x0?x1-x0:x0-x1);
+    if(steep){int t=x0;x0=y0;y0=t;t=x1;x1=y1;y1=t;}
+    if(x0>x1){int t=x0;x0=x1;x1=t;t=y0;y0=y1;y1=t;}
+    int dx=x1-x0,dy=y1-y0;
+    int gradient=dx?(dy<<16)/dx:0; /* 32-bit: the firmware has no 64-bit division */
+    for(int x=(x0+15)>>4;x<=x1>>4;++x){
+        int yy=y0+(int)((((long long)(x<<4)-x0)*gradient)>>16);
+        int iy=yy>>4,frac=yy&15;
+        if(steep){ast_plot(d,s,iy,x,c,alpha*(16-frac)/16);ast_plot(d,s,iy+1,x,c,alpha*frac/16);}
+        else{ast_plot(d,s,x,iy,c,alpha*(16-frac)/16);ast_plot(d,s,x,iy+1,c,alpha*frac/16);}
+    }
+    if(dx==0&&dy==0)ast_plot(d,s,steep?y0>>4:x0>>4,steep?x0>>4:y0>>4,c,alpha);
+}
+static void ast_line(u32*d,unsigned s,int x0,int y0,int x1,int y1,u32 c){
+    /* a soft halo, then the bright core */
+    static const int off[4][2]={{16,0},{-16,0},{0,16},{0,-16}};
+    for(int i=0;i<4;i++)ast_wu(d,s,x0+off[i][0],y0+off[i][1],x1+off[i][0],y1+off[i][1],c,46);
+    ast_wu(d,s,x0,y0,x1,y1,c,255);
+}
+/* A field point (1/256 px) on screen in 1/16 px, plus a wrap offset in px. */
+static int ast_sx(int x,int ox){return x/16+ox*16;}
+static int ast_sy(int y,int oy){return y/16+(AST_TOP+oy)*16;}
+/* the offsets at which a shape of radius r at (x, y) is visible */
+static int ast_copies(int x,int y,int r,int out[4][2]){
+    int px=x/256,py=y/256,n=0;
+    int xs[2]={0,0},ys[2]={0,0},nx=1,ny=1;
+    if(px<r)xs[nx++]=AST_W;else if(px>AST_W-r)xs[nx++]=-AST_W;
+    if(py<r)ys[ny++]=AST_H;else if(py>AST_H-r)ys[ny++]=-AST_H;
+    for(int i=0;i<nx;i++)for(int j=0;j<ny;j++){out[n][0]=xs[i];out[n][1]=ys[j];n++;}
+    return n;
+}
+static void ast_rock(u32*d,unsigned s,const AstRock*r){
+    int radius=ast_radius(r->size),pts[AST_VERTS][2],copies[4][2];
+    unsigned shape=r->shape;
+    for(int v=0;v<AST_VERTS;v++){
+        int scale=72+(int)((shape>>((v*3)%27))&7)*6; /* 72..114% */
+        if(v%4==1)scale-=18;                          /* a notch or two */
+        int a=r->angle+v*1024/AST_VERTS;
+        pts[v][0]=ast_cos(a)/256*radius*scale/100/16;   /* 1/16 px */
+        pts[v][1]=ast_sin(a)/256*radius*scale/100/16;
+    }
+    u32 c=r->size==3?0xc9d4e8:r->size==2?0xd8e2f2:0xe8eefa;
+    int n=ast_copies(r->x,r->y,radius+3,copies);
+    for(int k=0;k<n;k++){
+        int cx=ast_sx(r->x,copies[k][0]),cy=ast_sy(r->y,copies[k][1]);
+        for(int v=0;v<AST_VERTS;v++){
+            int w=(v+1)%AST_VERTS;
+            ast_line(d,s,cx+pts[v][0],cy+pts[v][1],cx+pts[w][0],cy+pts[w][1],c);
+        }
     }
 }
-static void ship_icon(u32*d,unsigned s,int x,int y,int w,int h,u32 color){
-    /* Top-down gunboat: bow, stern, bridge, deck, hatches and wakes. */
-    fill(d,s,x+4,y+h/2-3,w-8,6,0x062d43);
-    fill(d,s,x+7,y+h/2-5,w-14,10,color);
-    fill(d,s,x+12,y+h/2-2,w-24,4,0xc9d5d6);
-    fill(d,s,x+w/2-5,y+h/2-4,10,8,0x1a3347);
-    fill(d,s,x+w/2-2,y+h/2-7,4,14,0xdfe6d9);
-    stroke(d,s,x+4,y+h/2,x,y+h/2-1,0xb0e8e9,1);
-    stroke(d,s,x+4,y+h/2,x,y+h/2+1,0xb0e8e9,1);
-}
-static void battleship(u32*d,unsigned s,const ArcadeApp*a){
-    const Q2Mini*g=&a->mini;
-    bar(d,s,"Battleship");
-    /* Always-visible ship silhouette advertises the naval setting. */
-    ocean(d,s,25,49,326,237);
-    ship_icon(d,s,29,51,64,16,0x9ebbc4);
-    count(d,s,107,49,"Hits",(unsigned)g->score,0xddf5fb,0xffce60,LEFT);
-    count(d,s,209,49,"Shots",(unsigned)(g->lives-g->moves),0xddf5fb,0xffce60,LEFT);
-    for(int y=0;y<6;y++)for(int x=0;x<6;x++){
-        int xx=56+x*44,yy=69+y*36;
-        int selected=g->cursor==y*6+x;
-        int mark=g->board[y][x];
-        int id=(int)g->ship_id[y][x];
-        fill(d,s,xx+1,yy+1,42,34,((x+y)&1)?0x116381:0x0d5b79);
-        if(id&&(g->ship_hits[id-1]==g->ship_length[id-1]||g->finished)){
-            /* Reveal each ship segment with a tiny steel hull. */
-            fill(d,s,xx+7,yy+11,30,13,0x223c4d);
-            fill(d,s,xx+9,yy+13,26,9,0x98b5bd);
-            fill(d,s,xx+19,yy+15,6,5,0xe8f0e8);
-        }
-        if(mark==1){
-            disc(d,s,xx+22,yy+18,11,0xf04c3e);
-            disc(d,s,xx+22,yy+18,5,0xffc262);
-            stroke(d,s,xx+14,yy+10,xx+30,yy+26,0xffebc4,2);
-        }else if(mark==3){
-            disc(d,s,xx+22,yy+18,8,0x7ed1e5);
-            disc(d,s,xx+22,yy+18,4,0x135575);
-        }
-        if(selected){
-            border(d,s,xx+1,yy+1,42,34,0xffdb61);
-            fill(d,s,xx+19,yy+2,6,3,0xffdb61);
-        }
+/* the classic ship: a dart with a notched tail; flame behind while thrusting */
+static void ast_ship_at(u32*d,unsigned s,int cx,int cy,int angle,int scale,int flame,u32 c){
+    static const int shape[5][2]={{10,0},{-7,-6},{-4,0},{-7,6},{10,0}}; /* px, pointing along angle */
+    int co=ast_cos(angle),si=ast_sin(angle),pts[5][2];
+    for(int i=0;i<5;i++){
+        int x=shape[i][0]*scale,y=shape[i][1]*scale; /* 1/16 px when scale 16 */
+        pts[i][0]=cx+(int)(((long long)x*co-(long long)y*si)>>16);
+        pts[i][1]=cy+(int)(((long long)x*si+(long long)y*co)>>16);
     }
-    static const char *const results[]={"","Direct Hit","Splash","Ship Sunk"};
-    if(g->last_result>0&&g->last_result<4)
-        text(d,s,SCREEN_W/2,290,20,results[g->last_result],T->ink,CAPTION,MID);
+    for(int i=0;i<4;i++)ast_line(d,s,pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1],c);
+    if(flame){
+        static const int fl[3][2]={{-6,-3},{-13,0},{-6,3}};
+        int fp[3][2];
+        for(int i=0;i<3;i++){
+            int x=fl[i][0]*scale,y=fl[i][1]*scale;
+            fp[i][0]=cx+(int)(((long long)x*co-(long long)y*si)>>16);
+            fp[i][1]=cy+(int)(((long long)x*si+(long long)y*co)>>16);
+        }
+        ast_line(d,s,fp[0][0],fp[0][1],fp[1][0],fp[1][1],0xffb347);
+        ast_line(d,s,fp[1][0],fp[1][1],fp[2][0],fp[2][1],0xffb347);
+    }
+}
+static void ast_saucer(u32*d,unsigned s,int cx,int cy,int small,u32 c){
+    int k=small?10:16; /* 1/16 px per unit */
+    static const int hull[8][2]={{-9,0},{-4,-3},{4,-3},{9,0},{4,3},{-4,3},{-9,0},{9,0}};
+    for(int i=0;i<7;i++)ast_line(d,s,cx+hull[i][0]*k,cy+hull[i][1]*k,cx+hull[i+1][0]*k,cy+hull[i+1][1]*k,c);
+    ast_line(d,s,cx-4*k,cy-3*k,cx-2*k,cy-6*k,c);
+    ast_line(d,s,cx-2*k,cy-6*k,cx+2*k,cy-6*k,c);
+    ast_line(d,s,cx+2*k,cy-6*k,cx+4*k,cy-3*k,c);
+}
+static void ast_dot(u32*d,unsigned s,int x,int y,u32 c,int alpha){
+    int px=x/256,py=y/256+AST_TOP;
+    ast_plot(d,s,px,py,c,alpha);
+    ast_plot(d,s,px+1,py,c,alpha*3/5);ast_plot(d,s,px,py+1,c,alpha*3/5);
+    ast_plot(d,s,px-1,py,c,alpha/3);ast_plot(d,s,px,py-1,c,alpha/3);
+}
+static void asteroids(u32*d,unsigned s,const ArcadeApp*a){
+    const Q2Asteroids*g=&a->asteroids;
+    int bar_h=arcade_bar_h(T);
+    fill(d,s,0,0,SCREEN_W,SCREEN_H,0x02040a);
+    /* faint fixed stars */
+    for(int i=0;i<70;i++){
+        unsigned h=(unsigned)i*2654435761u;
+        int x=(int)(h%SCREEN_W),y=bar_h+(int)((h>>12)%(unsigned)(SCREEN_H-bar_h));
+        dab(d,s,x,y,0x8aa0c8,(unsigned)(30+(h>>24)%70));
+    }
+    ast_clip_top=bar_h;
+    for(int i=0;i<AST_ROCKS;i++)if(g->rocks[i].size)ast_rock(d,s,&g->rocks[i]);
+    for(int i=0;i<AST_PARTS;i++){
+        const AstPart*p=&g->parts[i];
+        if(!p->life)continue;
+        int alpha=(int)(p->life*255/p->total);
+        if(p->len){ /* a spinning piece of the ship */
+            int hx=ast_cos(p->angle)/256*p->len/32,hy=ast_sin(p->angle)/256*p->len/32; /* half, 1/16 px */
+            int cx=ast_sx(p->x,0),cy=ast_sy(p->y,0);
+            ast_wu(d,s,cx-hx,cy-hy,cx+hx,cy+hy,0xe8eefa,alpha);
+        }else ast_dot(d,s,p->x,p->y,0xffe2a8,alpha);
+    }
+    for(int i=0;i<AST_SHOTS;i++)if(g->shots[i].life)ast_dot(d,s,g->shots[i].x,g->shots[i].y,0xffffff,255);
+    for(int i=0;i<AST_UFO_SHOTS;i++)if(g->ufo_shots[i].life)ast_dot(d,s,g->ufo_shots[i].x,g->ufo_shots[i].y,0xff7a6b,255);
+    if(g->ufo){
+        int copies[4][2],n=ast_copies(g->ufo_x,g->ufo_y,14,copies);
+        for(int k=0;k<n;k++)ast_saucer(d,s,ast_sx(g->ufo_x,copies[k][0]),ast_sy(g->ufo_y,copies[k][1]),g->ufo_small,g->ufo_small?0xff8fa3:0x9cf2c2);
+    }
+    if(g->alive&&!g->hyper_ms&&!g->ready&&!(g->invulnerable_ms&&(g->invulnerable_ms/120)%2)){
+        int copies[4][2],n=ast_copies(g->x,g->y,12,copies);
+        for(int k=0;k<n;k++)ast_ship_at(d,s,ast_sx(g->x,copies[k][0]),ast_sy(g->y,copies[k][1]),g->angle,16,g->thrust&&g->flame,0xffffff);
+    }
+    ast_clip_top=0;
+    bar(d,s,"Asteroids");
+    if(g->ready){
+        text(d,s,187,92,34,"ASTEROIDS",0xffffff,BAR,MID);
+        text(d,s,187,140,20,"Wheel: turn    Centre: fire (hold)",0xc9d4e8,CAPTION,MID);
+        text(d,s,187,162,20,"Hold the screen: thrust",0xc9d4e8,CAPTION,MID);
+        text(d,s,187,184,20,"Warp button: hyperspace",0xc9d4e8,CAPTION,MID);
+        if(a->best_asteroids)count(d,s,187-40,212,"Best",a->best_asteroids,0x8b9bb8,0xffffff,LEFT);
+        text(d,s,187,246,22,"Centre to start",0xffe16a,ROW,MID);
+        return;
+    }
+    /* score top left, ships left top right, both inside the rounded glass */
+    text(d,s,50,bar_h+3,20,digits(g->score),0xffffff,ROW,LEFT);
+    for(unsigned i=0;i<g->lives&&i<5;i++)
+        ast_ship_at(d,s,(318-(int)i*16)*16,(bar_h+13)*16,768,11,0,0xffffff);
+    if(g->lives>5){char n[8]={'x',0};const char*v=digits(g->lives);int k=1;while(*v&&k<6)n[k++]=*v++;n[k]=0;
+        text(d,s,326,bar_h+30,16,n,0xc9d4e8,CAPTION,RIGHT);}
+    /* the Warp button, for touch */
+    int ready_warp=g->alive&&!g->hyper_cool_ms;
+    fill(d,s,AST_WARP_X,AST_WARP_Y,AST_WARP_W,AST_WARP_H,0x060b18);
+    border(d,s,AST_WARP_X,AST_WARP_Y,AST_WARP_W,AST_WARP_H,ready_warp?0x6fb7ff:0x2a3a55);
+    text(d,s,AST_WARP_X+AST_WARP_W/2,AST_WARP_Y+4,20,"Warp",ready_warp?0x9fd0ff:0x3e5577,CAPTION,MID);
+    if(g->wave_ms&&g->wave_ms<1800){
+        char w[16]="Wave ";int k=5;const char*v=digits(g->wave+1);while(*v&&k<14)w[k++]=*v++;w[k]=0;
+        text(d,s,187,150,24,w,0xffe16a,ROW,MID);
+    }
+    if(!g->alive&&g->lives&&!g->respawn_ms)text(d,s,187,150,20,"Clearing a path...",0xc9d4e8,CAPTION,MID);
 }
 /* Minesweeper in the Windows XP look: a grey window with bevels, red LED
  * counters, the face button and the classic number colours. */
@@ -816,7 +917,7 @@ void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
     else if(a->game==ARCADE_PONG)pong(d,s,a);
     else if(a->game==ARCADE_BLOCKS)blocks(d,s,a);
     else if(a->game==ARCADE_BREAKOUT)breakout(d,s,a);
-    else if(a->game==ARCADE_BATTLE)battleship(d,s,a);
+    else if(a->game==ARCADE_ASTEROIDS)asteroids(d,s,a);
     else if(a->game==ARCADE_POOL)pool_render(d,s,a);
     else if(a->game==ARCADE_ORBIT)orbit_render(d,s,a);
     else if(a->game==ARCADE_TEMPEST)tempest_render(d,s,a);
@@ -830,13 +931,8 @@ void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
         const char *heading="Game Over";
         if(a->game>=ARCADE_SUDOKU&&a->game<=ARCADE_SNAKE&&a->original.won)heading="You Win";
         if(a->game==ARCADE_POOL)heading=a->pool.winner==0?"You Win":"CPU Wins";
-        if(a->game>=ARCADE_BATTLE&&a->game<=ARCADE_MINES) {
-            if(a->mini.outcome==1)heading=a->game==ARCADE_BATTLE?"Fleet Sunk":"You Win";
-            else if(a->mini.outcome==2)heading="CPU Wins";
-            else if(a->game==ARCADE_BATTLE)heading="Out of Shots";
-            else if(a->game==ARCADE_MINES)heading="Mine Hit";
-            if(a->game==ARCADE_MINES&&a->mini.won)heading=a->mines_record?"New Best Time":"Board Cleared";
-        }
+        if(a->game==ARCADE_MINES)heading=!a->mini.won?"Mine Hit":a->mines_record?"New Best Time":"Board Cleared";
+        if(a->game==ARCADE_ASTEROIDS&&a->asteroids.score&&a->asteroids.score>=a->best_asteroids)heading="New High Score";
         popup(d,s,a,heading,names);
     } else if(a->solitaire_confirm) {
         static const char *const names[]={"Cancel","New Game"};

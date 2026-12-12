@@ -1,6 +1,4 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * Battleship: randomized non-overlapping ships, hits, misses, sunk status
- * (sehundpark/battleship reference). All game code reimplemented for Q2.
  * Minesweeper: Beginner, Intermediate and Expert boards, safe first reveal,
  * flood-fill uncover, chording, flags and marks, mine counter and timer (Rockbox apps/plugins/minesweeper.c
  * reference). All game code reimplemented for Q2.
@@ -11,42 +9,6 @@ static uint32_t rnd(Q2Mini *g){
     uint32_t x=g->rng;
     x^=x<<13;x^=x>>17;x^=x<<5;
     return g->rng=x?x:0x12345678u;
-}
-static void battle_place(Q2Mini *g){
-    static const uint8_t size[4]={3,2,2,1};
-    for(int id=0;id<4;id++){
-        g->ship_length[id]=size[id];
-        int placed=0;
-        for(int tries=0;tries<500&&!placed;tries++){
-            int vertical=(int)(rnd(g)&1u);
-            int x=(int)(rnd(g)%6u),y=(int)(rnd(g)%6u);
-            int ok=1;
-            for(int k=0;k<size[id];k++){
-                int xx=x+(vertical?0:k),yy=y+(vertical?k:0);
-                if(xx>=6||yy>=6||g->ship_id[yy][xx]){ok=0;break;}
-            }
-            if(!ok)continue;
-            for(int k=0;k<size[id];k++){
-                int xx=x+(vertical?0:k),yy=y+(vertical?k:0);
-                g->ship_id[yy][xx]=(uint8_t)(id+1);
-                g->ships[yy][xx]=1;
-            }
-            g->target+=size[id];placed=1;
-        }
-        /* A bounded fallback guarantees fleet completion on any RNG. */
-        if(!placed){
-            for(int y=0;y<6&&!placed;y++)
-                for(int x=0;x<=6-size[id]&&!placed;x++){
-                    int ok=1;
-                    for(int k=0;k<size[id];k++)if(g->ship_id[y][x+k])ok=0;
-                    if(!ok)continue;
-                    for(int k=0;k<size[id];k++){
-                        g->ship_id[y][x+k]=(uint8_t)(id+1);g->ships[y][x+k]=1;
-                    }
-                    g->target+=size[id];placed=1;
-                }
-        }
-    }
 }
 /* Minesweeper: mines are placed on the first reveal, never on or adjacent
  * to the clicked cell, so the first move always opens an area. Adjacent
@@ -164,13 +126,12 @@ static int ms_select(Q2Mini *g){
 }
 void mini_init(Q2Mini *g,int kind,uint32_t seed){
     zero(g,sizeof *g);g->kind=kind;g->rng=seed?seed:1;
-    if(kind==MINI_BATTLE){battle_place(g);g->lives=26;}
     if(kind==MINI_MINES)mini_mines_level(g,MS_BEGINNER);
 }
 int mini_move(Q2Mini *g,int steps){
     if(g->finished||!steps)return 0;
     if(g->kind==MINI_MINES&&g->ready)return 0;
-    int count=g->kind==MINI_BATTLE?36:g->cols*g->rows;
+    int count=g->cols*g->rows;
     int v=(g->cursor+steps)%count;
     g->cursor=v<0?v+count:v;
     if(g->kind==MINI_MINES)ms_follow(g);
@@ -196,19 +157,6 @@ int mini_flag(Q2Mini *g){
 }
 int mini_select(Q2Mini *g){
     if(g->finished)return 0;
-    if(g->kind==MINI_BATTLE){
-        int x=g->cursor%6,y=g->cursor/6,id=(int)g->ship_id[y][x];
-        if(g->board[y][x])return 0;
-        g->moves++;
-        if(id){
-            g->board[y][x]=1;g->score++;
-            g->ship_hits[id-1]++;
-            g->last_result=g->ship_hits[id-1]==g->ship_length[id-1]?3:1;
-        }else{g->board[y][x]=3;g->last_result=2;}
-        if(g->score==g->target){g->finished=g->won=1;g->outcome=1;}
-        else if(g->moves>=g->lives){g->finished=1;g->outcome=3;}
-        return 1;
-    }
     if(g->kind==MINI_MINES)return ms_select(g);
     return 0;
 }

@@ -36,7 +36,7 @@ COVERS = {
  "pong": ("#202e55","#91dcff","PONG"),
  "tetris": ("#29214f","#b2a0ff","TETRIS"),
  "breakout": ("#50243a","#ffc973","BREAKOUT"),
- "battleship": ("#14354e","#8bd9ee","BATTLESHIP"),
+ "asteroids": ("#0d1426","#c9d4e8","ASTEROIDS"),
  "minesweeper": ("#29374a","#f6da82","MINE|SWEEPER"),
  "pool": ("#164137","#a6e6b6","8-BALL|POOL"),
  "orbit": ("#251b4b","#bea5ff","ORBIT"),
@@ -131,17 +131,25 @@ def draw_cover(uri):
         d.line((176,233,218,189),fill="#ffecbc",width=3)
         ball(d,218,189,11,"#ffffff")
         d.rounded_rectangle((140,249,245,261),radius=5,fill=a)
-    elif uri=="battleship":
-        for y in range(112,265,24):
-            for x in range(86,300,36):
-                d.arc((x,y,x+36,y+12),0,180,fill="#4084a0",width=3)
-        d.polygon([(86,217),(116,194),(257,194),(298,217),(268,239),(114,239)],fill="#9eb8ca")
-        d.polygon([(128,193),(145,169),(235,169),(254,193)],fill="#e0e9ed")
-        d.rectangle((172,147,209,173),fill="#849fb2")
-        d.line((191,147,191,130),fill="#d6eff7",width=4)
-        d.line((227,177,272,160),fill="#e6f1f6",width=7)
-        for r in (12,25,38):
-            d.ellipse((268-r,137-r,268+r,137+r),outline="#ffbd7a",width=3)
+    elif uri=="asteroids":
+        import random
+        rnd=random.Random(1979)
+        for _ in range(60):
+            x,y=rnd.randrange(20,364),rnd.randrange(20,270)
+            d.point((x,y),fill="#7f8fb0")
+        def rock(cx,cy,r,seed):
+            g=random.Random(seed)
+            pts=[(cx+r*(0.72+0.42*g.random())*math.cos(math.tau*i/11),cy+r*(0.72+0.42*g.random())*math.sin(math.tau*i/11)) for i in range(11)]
+            d.line(pts+[pts[0]],fill="#dfe7f5",width=4,joint="curve")
+        rock(96,96,52,1);rock(300,82,34,2);rock(290,214,44,3);rock(118,226,24,4);rock(214,150,14,5)
+        # the ship, firing up and right, with its flame
+        sx,sy,ang=172,206,-0.9
+        def p(dx,dy):
+            return (sx+dx*math.cos(ang)-dy*math.sin(ang),sy+dx*math.sin(ang)+dy*math.cos(ang))
+        d.line([p(26,0),p(-18,-15),p(-10,0),p(-18,15),p(26,0)],fill="#ffffff",width=5,joint="curve")
+        d.line([p(-15,-7),p(-33,0),p(-15,7)],fill="#ffb347",width=4)
+        for k in (1,2,3):
+            q=p(26+k*22,0);d.ellipse((q[0]-3,q[1]-3,q[0]+3,q[1]+3),fill="#ffffff")
     elif uri=="minesweeper":
         for y in range(3):
             for x in range(5):

@@ -1,29 +1,24 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * Portable rules for two native handheld-inspired Q2 Arcade games.
+ * Portable rules for Q2 Arcade's Minesweeper.
  * The algorithms are adapted from open-source references documented
  * in docs/mini-games.md; no allocation or external runtime. */
 #ifndef Q2_MINI_GAMES_H
 #define Q2_MINI_GAMES_H
 #include <stdint.h>
-enum { MINI_BATTLE=0, MINI_MINES=1 };
+enum { MINI_MINES=1 };
 /* Minesweeper: the three Windows levels. Expert's 30 columns scroll in a
  * window of MINI_MS_VIEW_COLS around the cursor. */
 enum { MINI_MS_MAX_COLS=30, MINI_MS_MAX_ROWS=16, MINI_MS_VIEW_COLS=18 };
 enum { MS_BEGINNER, MS_INTERMEDIATE, MS_EXPERT, MS_LEVELS };
 typedef struct {
-    uint8_t board[9][9]; /* battle: 1=hit,3=miss */
-    uint8_t ships[6][6]; /* occupied squares, kept hidden until hit or game end */
-    uint8_t ship_id[6][6]; /* 1..4 identifies each individual ship */
-    uint8_t ship_length[4], ship_hits[4];
     uint8_t mines[MINI_MS_MAX_ROWS][MINI_MS_MAX_COLS]; /* minesweeper: 1=mine */
     uint8_t adj[MINI_MS_MAX_ROWS][MINI_MS_MAX_COLS]; /* minesweeper: adjacent mine count */
     uint8_t revealed[MINI_MS_MAX_ROWS][MINI_MS_MAX_COLS]; /* minesweeper: 1=revealed */
     uint8_t flagged[MINI_MS_MAX_ROWS][MINI_MS_MAX_COLS]; /* minesweeper: 1=flag, 2=question mark */
     uint32_t rng;
-    unsigned score, moves, lives, target;
+    unsigned moves;
     int kind, cursor, finished, won;
     int outcome; /* 0=running, 1=player win, 2=CPU win, 3=draw/loss */
-    int last_result; /* battle: 1 hit, 2 miss, 3 sunk */
     int mine_total, flags_placed, revealed_count, started;
     unsigned elapsed_s; /* minesweeper: the timer, 1 on the first reveal, stops at 999 */
     int cols, rows, level; /* minesweeper: the board in play */

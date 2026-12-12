@@ -118,6 +118,8 @@ static void start(ArcadeApp *a, int game, int restart) {
         }
     } else if(game==ARCADE_TEMPEST){
         tempest_init(&a->tempest,next_seed(a),!restart);
+    } else if(game==ARCADE_ASTEROIDS){
+        ast_init(&a->asteroids,next_seed(a),!restart);
     } else if(game==ARCADE_ORBIT){
         orbit_init(&a->orbit,next_seed(a),restart?a->orbit.mode:ORBIT_CLASSIC,!restart);
     } else if(game==ARCADE_POOL){
@@ -133,7 +135,6 @@ static void start(ArcadeApp *a, int game, int restart) {
         mini_mines_level(&a->mini,a->mines_level);
         a->mines_record=0;
     }
-    else mini_init(&a->mini, game - ARCADE_BATTLE, next_seed(a));
 }
 static int mines_choose(ArcadeApp *a,int dir){
     a->mines_level=(a->mines_level+MS_LEVELS+dir)%MS_LEVELS;
@@ -151,6 +152,8 @@ int app_launch(ArcadeApp *a,int game){
 static void save_best(ArcadeApp *a) {
     if(a->game==ARCADE_TEMPEST && a->tempest.score>a->best_tempest)
         a->best_tempest=a->tempest.score;
+    if(a->game==ARCADE_ASTEROIDS && a->asteroids.score>a->best_asteroids)
+        a->best_asteroids=a->asteroids.score;
     if(a->game==ARCADE_MINES&&a->mini.won&&a->mini.level>=0&&a->mini.level<MS_LEVELS){
         unsigned *best=&a->best_mines[a->mini.level];
         if(!*best||a->mini.elapsed_s<*best){*best=a->mini.elapsed_s;a->dirty=1;a->mines_record=1;}
@@ -174,8 +177,7 @@ static void finish(ArcadeApp *a) {
         return;
     }
     if ((a->game == ARCADE_BLOCKS && a->blocks.game_over) ||
-        (a->game == ARCADE_BREAKOUT && a->breakout.game_over) ||
-        (a->game >= ARCADE_BATTLE && a->game <= ARCADE_MINES && a->mini.finished)) {
+        (a->game == ARCADE_BREAKOUT && a->breakout.game_over)) {
         save_best(a);
         a->view = VIEW_OVER;
         a->option = 0;
@@ -198,6 +200,9 @@ static int select_option(ArcadeApp *a) {
     } else if(a->game==ARCADE_TEMPEST){
         if(a->tempest.ready){a->tempest.ready=0;return 1;}
         return tempest_fire(&a->tempest);
+    } else if(a->game==ARCADE_ASTEROIDS){
+        if(a->asteroids.ready)return ast_start(&a->asteroids);
+        return ast_fire(&a->asteroids);
     } else if(a->game==ARCADE_ORBIT){
         if(!a->orbit.ready)return 0;
         /* Restart the scheduler for the selected mode without changing the seed. */
@@ -217,9 +222,6 @@ static int select_option(ArcadeApp *a) {
         int acted=mini_select(&a->mini);
         finish(a);
         return acted;
-    } else if (a->game >= ARCADE_BATTLE && a->game <= ARCADE_MINES) {
-        (void)mini_select(&a->mini);
-        finish(a);
     }
     return 1;
 }
@@ -235,6 +237,8 @@ static int wheel(ArcadeApp *a, int movement) {
     if (!movement) return 0;
     if(a->view==VIEW_PLAY&&a->game==ARCADE_TEMPEST)
         return tempest_move(&a->tempest,movement,a->theme.wheel_percent);
+    if(a->view==VIEW_PLAY&&a->game==ARCADE_ASTEROIDS)
+        return ast_rotate(&a->asteroids,movement,a->theme.wheel_percent);
     if(a->view==VIEW_PLAY&&a->game==ARCADE_ORBIT){
         if(a->orbit.ready){
             a->wheel_remainder-=movement*a->theme.wheel_percent;
@@ -289,7 +293,7 @@ static int wheel(ArcadeApp *a, int movement) {
         }
         return steps != 0;
     }
-    if (a->view == VIEW_PLAY && a->game >= ARCADE_BATTLE && a->game <= ARCADE_MINES) {
+    if (a->view == VIEW_PLAY && a->game == ARCADE_MINES) {
         if(steps) (void)mini_move(&a->mini, steps);
         return steps != 0;
     }
@@ -321,6 +325,7 @@ static int key(ArcadeApp *a, int button) {
             if(original_game(a)||a->game==ARCADE_POOL)q2_game_pause(&a->runner);
             if(a->game==ARCADE_POOL)a->pool.charging=0;
             if(a->game==ARCADE_TEMPEST){a->tempest.held=0;a->tempest.wheel_carry=0;}
+            if(a->game==ARCADE_ASTEROIDS){a->asteroids.firing=a->asteroids.thrust=0;a->asteroids.wheel_carry=0;}
             a->view = VIEW_PAUSE; a->option = 0;
         }
         else if (a->view == VIEW_PAUSE) { save_best(a); if(a->native_menu)a->quit=1;else a->view = VIEW_SELECT; }
@@ -333,6 +338,13 @@ static int key(ArcadeApp *a, int button) {
     if (a->view != VIEW_PLAY) {
         if (button == KEY_LEFT || button == KEY_PREV) return shift_option(a, -1);
         if (button == KEY_RIGHT || button == KEY_NEXT) return shift_option(a, 1);
+        return 0;
+    }
+    if(a->game==ARCADE_ASTEROIDS){
+        /* With the buttons (Music in Games off): Left warps, Right thrusts (see the k d/u
+         * handling), Play pauses. */
+        if(button==KEY_LEFT||button==KEY_PREV)return ast_hyperspace(&a->asteroids);
+        if(button==KEY_PLAY){a->asteroids.firing=a->asteroids.thrust=0;a->view=VIEW_PAUSE;a->option=0;return 1;}
         return 0;
     }
     if(a->game==ARCADE_TEMPEST){
@@ -383,12 +395,6 @@ static int key(ArcadeApp *a, int button) {
         /* The wheel runs along the rows; Left/Right step up and down a row. */
         if(dir)return mini_move_row(&a->mini,dir);
         if(button == KEY_PLAY)return mini_flag(&a->mini);
-        return 0;
-    } else if (a->game >= ARCADE_BATTLE && a->game <= ARCADE_MINES) {
-        if(button == KEY_LEFT || button == KEY_PREV)return mini_move(&a->mini,-1);
-        if(button == KEY_RIGHT || button == KEY_NEXT)return mini_move(&a->mini,1);
-        if(button == KEY_PLAY && a->game == ARCADE_BATTLE)return mini_move(&a->mini,6);
-        if(button == KEY_PLAY && a->game == ARCADE_MINES)return mini_flag(&a->mini);
         return 0;
     } else if (a->game == ARCADE_BREAKOUT) {
         if (button == KEY_LEFT) { q2_breakout_move(&a->breakout, -14); return 1; }
@@ -502,6 +508,31 @@ int app_input(ArcadeApp *a, const char *message) {
     if (!message[2] || message[3] != ' ') return 0;
     const char *p = message + 4;
     int x = number(&p);
+    if(a->game==ARCADE_ASTEROIDS&&a->view==VIEW_PLAY){
+        Q2Asteroids *g=&a->asteroids;
+        if(message[0]=='k'&&x==KEY_CENTER){ /* held: autofire */
+            if(message[2]=='d'){if(g->ready)return 0;g->firing=1;return ast_fire(g);}
+            if(message[2]=='u'){if(g->ready)return select_option(a);g->firing=0;return 0;}
+        }
+        if(message[0]=='k'&&(x==KEY_RIGHT||x==KEY_NEXT)&&!g->ready){ /* held: thrust */
+            if(message[2]=='d'){g->thrust=1;return 1;}
+            if(message[2]=='u'){g->thrust=0;return 1;}
+        }
+        if(message[0]=='t'){ /* a finger held on the field thrusts; Warp hyperspaces */
+            const char *q=p;int y=number(&q);
+            if(x>=2000000||y>=2000000)return 0;
+            int warp=x>=AST_WARP_X&&x<AST_WARP_X+AST_WARP_W&&y>=AST_WARP_Y&&y<AST_WARP_Y+AST_WARP_H;
+            if(message[2]=='u'&&y<arcade_bar_h(&a->theme)&&!g->thrust)return key(a,KEY_RETURN);
+            if(g->ready)return message[2]=='u'?select_option(a):0;
+            if(message[2]=='d'){
+                if(warp)return ast_hyperspace(g);
+                if(y>=arcade_bar_h(&a->theme)){g->thrust=1;return 1;}
+                return 0;
+            }
+            if(message[2]=='u'){int was=g->thrust;g->thrust=0;return was;}
+            return 0;
+        }
+    }
     if(message[0]=='k'&&x==KEY_CENTER&&a->game==ARCADE_TEMPEST&&a->view==VIEW_PLAY){
         if(message[2]=='d'){
             if(a->tempest.ready)return 0;
@@ -578,15 +609,6 @@ int app_input(ArcadeApp *a, const char *message) {
             }
             if(a->game==ARCADE_POOL)return pool_event(a,Q2_GAME_TOUCH_UP,0,x,y);
             if(original_game(a))return original_event(a,Q2_GAME_TOUCH_UP,0,x,y);
-            if (a->game >= ARCADE_BATTLE && a->game <= ARCADE_MINES) {
-                if(a->game==ARCADE_BATTLE) {
-                    if(x<56||x>=320||y<69||y>=285)return 0;
-                    a->mini.cursor=((y-69)/36)*6+(x-56)/44;
-                }
-                int acted=mini_select(&a->mini);
-                if(acted)finish(a);
-                return acted;
-            }
             if (a->game == ARCADE_BLOCKS) {
                 if (x < 125) return key(a, KEY_LEFT);
                 if (x > 235) return key(a, KEY_RIGHT);
@@ -605,13 +627,14 @@ int app_input(ArcadeApp *a, const char *message) {
 int app_animated(const ArcadeApp *a) {
     if(a->game==ARCADE_MAHJONG)return 0;
     if(a->game==ARCADE_TEMPEST)return a->view==VIEW_PLAY&&!a->tempest.ready&&!a->tempest.ended;
+    if(a->game==ARCADE_ASTEROIDS)return a->view==VIEW_PLAY&&!a->asteroids.ended; /* the title drifts too */
     if(a->game==ARCADE_CRUSH)return a->view==VIEW_PLAY&&a->crush.animation&&!a->crush.game.paused;
     if(a->game==ARCADE_DIAMOND)return a->view==VIEW_PLAY&&diamond_animated(&a->diamond);
     if(a->game==ARCADE_ORBIT)return a->view==VIEW_PLAY&&!a->orbit.ready&&!a->orbit.ended;
     if(a->game==ARCADE_POOL)return a->view==VIEW_PLAY&&pool_animated(&a->pool);
     if(original_game(a))return a->view==VIEW_PLAY&&original_animated(&a->original);
     if(a->game==ARCADE_MINES)return a->view==VIEW_PLAY&&a->mini.started&&!a->mini.finished;
-    return a->view == VIEW_PLAY && a->game < ARCADE_BATTLE;
+    return a->view == VIEW_PLAY && a->game < ARCADE_ASTEROIDS;
 }
 int app_tick(ArcadeApp *a, unsigned elapsed_ms) {
     if (!app_animated(a)) return 0;
@@ -619,6 +642,12 @@ int app_tick(ArcadeApp *a, unsigned elapsed_ms) {
         tempest_step(&a->tempest,elapsed_ms);
         save_best(a);
         if(a->tempest.ended){a->view=VIEW_OVER;a->option=0;}
+        return elapsed_ms!=0;
+    }
+    if(a->game==ARCADE_ASTEROIDS){
+        ast_step(&a->asteroids,elapsed_ms);
+        save_best(a);
+        if(a->asteroids.ended){a->view=VIEW_OVER;a->option=0;}
         return elapsed_ms!=0;
     }
     if(a->game==ARCADE_CRUSH)return crush_tick(&a->crush,elapsed_ms);

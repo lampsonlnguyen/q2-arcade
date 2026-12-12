@@ -5,7 +5,7 @@ static const struct {const char *uri,*title;int game;} games[]={
     {"sudoku","Sudoku",ARCADE_SUDOKU},{"bricks","Bricks",ARCADE_BRICKS},
     {"solitaire","Solitaire",ARCADE_SOLITAIRE},{"snake","Snake",ARCADE_SNAKE},
     {"pong","Pong",ARCADE_PONG},{"tetris","Tetris",ARCADE_BLOCKS},
-    {"breakout","Breakout",ARCADE_BREAKOUT},{"battleship","Battleship",ARCADE_BATTLE},
+    {"breakout","Breakout",ARCADE_BREAKOUT},{"asteroids","Asteroids",ARCADE_ASTEROIDS},
     {"minesweeper","Minesweeper",ARCADE_MINES},{"pool","8-Ball Pool",ARCADE_POOL},
     {"orbit","Orbit",ARCADE_ORBIT},{"diamond-says","Diamond Says",ARCADE_DIAMOND},
     {"diamond-crush","Diamond Bonded",ARCADE_CRUSH},

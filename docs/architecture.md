@@ -2,7 +2,7 @@
 
 ## Scope
 
-Q2 Arcade packages Pong, Tetris and Breakout, the original Q2 Pod Sudoku, circular Bricks, Solitaire and Snake, and two handheld-style games: Battleship and Minesweeper. The original game rules are adapted in `core/original_games.c`.
+Q2 Arcade packages Pong, Tetris and Breakout, the original Q2 Pod Sudoku, circular Bricks, Solitaire and Snake, Asteroids, and Minesweeper. The original game rules are adapted in `core/original_games.c`.
 
 This repository **does not** merge or remove firmware changes on the original `new-builtin-games` branch. Firmware-specific code such as `arcade_draw.inc`, `arcade_gameplay.inc`, `games.c`, and `peq.h` references internal firmware APIs and is replaced here by the card's own runtime, menu, drawing and inputs.
 
