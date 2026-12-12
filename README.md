@@ -4,6 +4,42 @@ Q2 Arcade brings **Sudoku**, **Bricks**, **Solitaire**, **Snake**, **Pong**, **T
 
 The original Pong/Blocks/Breakout gameplay cores and the portable framework are migrated from [`q2-pod/new-builtin-games`](https://github.com/lampsonlnguyen/q2-pod/tree/new-builtin-games). Unlike the original firmware version, these games are self-contained in one MIPS card executable with a launcher, Q2 framebuffer renderer and input-socket client.
 
+<!-- arcade-screenshots -->
+## Screenshots
+
+Actual 375 × 320 gameplay frames from the native Arcade renderer (host capture).
+
+<p align="center">
+  <img src="docs/screenshots/battleship.png" width="240" alt="Battleship gameplay">
+  <img src="docs/screenshots/breakout.png" width="240" alt="Breakout gameplay">
+  <img src="docs/screenshots/bricks.png" width="240" alt="Bricks gameplay">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/diamond-crush.png" width="240" alt="Diamond Crush gameplay">
+  <img src="docs/screenshots/diamond-says.png" width="240" alt="Diamond Says gameplay">
+  <img src="docs/screenshots/minesweeper.png" width="240" alt="Minesweeper gameplay">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/orbit.png" width="240" alt="Orbit gameplay">
+  <img src="docs/screenshots/pong.png" width="240" alt="Pong gameplay">
+  <img src="docs/screenshots/pool.png" width="240" alt="Pool gameplay">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/snake.png" width="240" alt="Snake gameplay">
+  <img src="docs/screenshots/solitaire.png" width="240" alt="Solitaire gameplay">
+  <img src="docs/screenshots/sudoku.png" width="240" alt="Sudoku gameplay">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/tempest.png" width="240" alt="Tempest gameplay">
+  <img src="docs/screenshots/tetris.png" width="240" alt="Tetris gameplay">
+</p>
+
+<!-- /arcade-screenshots -->
+
 ## Development roadmap
 
 Arcade's long-term goal is to include lightweight native Rockbox games and distinct Simon Tatham puzzles not already available in the Q2 native game catalog, alongside its existing games. Games covered by other Q2 apps are excluded from new development. See the [development roadmap](docs/roadmap.md) for the phased game inventory, native C integration plan and release acceptance criteria.
