@@ -103,6 +103,8 @@ static void start(ArcadeApp *a, int game, int restart) {
     } else if(game==ARCADE_CRUSH){
         crush_init(&a->crush,next_seed(a),a->crush.game.best);
         a->crush.light=a->theme.light;
+    } else if(game==ARCADE_TEMPEST){
+        tempest_init(&a->tempest,next_seed(a),!restart);
     } else if(game==ARCADE_ORBIT){
         orbit_init(&a->orbit,next_seed(a),restart?a->orbit.mode:ORBIT_CLASSIC,!restart);
     } else if(game==ARCADE_POOL){
@@ -134,6 +136,8 @@ int app_launch(ArcadeApp *a,int game){
     return 1;
 }
 static void save_best(ArcadeApp *a) {
+    if(a->game==ARCADE_TEMPEST && a->tempest.score>a->best_tempest)
+        a->best_tempest=a->tempest.score;
     if(a->game==ARCADE_MINES&&a->mini.won&&a->mini.level>=0&&a->mini.level<MS_LEVELS){
         unsigned *best=&a->best_mines[a->mini.level];
         if(!*best||a->mini.elapsed_s<*best){*best=a->mini.elapsed_s;a->dirty=1;a->mines_record=1;}
@@ -178,6 +182,9 @@ static int select_option(ArcadeApp *a) {
     } else if (a->view == VIEW_OVER) {
         if (a->option == 0) start(a, a->game, 1);
         else { save_best(a); if(a->native_menu)a->quit=1;else a->view = VIEW_SELECT; }
+    } else if(a->game==ARCADE_TEMPEST){
+        if(a->tempest.ready){a->tempest.ready=0;return 1;}
+        return tempest_fire(&a->tempest);
     } else if(a->game==ARCADE_ORBIT){
         if(!a->orbit.ready)return 0;
         /* Restart the scheduler for the selected mode without changing the seed. */
@@ -213,6 +220,8 @@ static int wheel(ArcadeApp *a, int movement) {
     if (movement > 1000) movement = 1000;
     if (movement < -1000) movement = -1000;
     if (!movement) return 0;
+    if(a->view==VIEW_PLAY&&a->game==ARCADE_TEMPEST)
+        return tempest_move(&a->tempest,movement,a->theme.wheel_percent);
     if(a->view==VIEW_PLAY&&a->game==ARCADE_ORBIT){
         if(a->orbit.ready){
             a->wheel_remainder-=movement*a->theme.wheel_percent;
@@ -298,6 +307,7 @@ static int key(ArcadeApp *a, int button) {
             if(original_game(a)&&a->original.picking)return original_event(a,Q2_GAME_RETURN,0,0,0);
             if(original_game(a)||a->game==ARCADE_POOL)q2_game_pause(&a->runner);
             if(a->game==ARCADE_POOL)a->pool.charging=0;
+            if(a->game==ARCADE_TEMPEST){a->tempest.held=0;a->tempest.wheel_carry=0;}
             a->view = VIEW_PAUSE; a->option = 0;
         }
         else if (a->view == VIEW_PAUSE) { save_best(a); if(a->native_menu)a->quit=1;else a->view = VIEW_SELECT; }
@@ -310,6 +320,12 @@ static int key(ArcadeApp *a, int button) {
     if (a->view != VIEW_PLAY) {
         if (button == KEY_LEFT || button == KEY_PREV) return shift_option(a, -1);
         if (button == KEY_RIGHT || button == KEY_NEXT) return shift_option(a, 1);
+        return 0;
+    }
+    if(a->game==ARCADE_TEMPEST){
+        int dir=button==KEY_LEFT||button==KEY_PREV?-1:button==KEY_RIGHT||button==KEY_NEXT?1:0;
+        if(dir)return tempest_shift(&a->tempest,dir);
+        if(button==KEY_PLAY){a->tempest.held=0;a->view=VIEW_PAUSE;a->option=0;return 1;}
         return 0;
     }
     if(a->game==ARCADE_ORBIT){
@@ -460,6 +476,16 @@ int app_input(ArcadeApp *a, const char *message) {
     if (!message[2] || message[3] != ' ') return 0;
     const char *p = message + 4;
     int x = number(&p);
+    if(message[0]=='k'&&x==KEY_CENTER&&a->game==ARCADE_TEMPEST&&a->view==VIEW_PLAY){
+        if(message[2]=='d'){
+            if(a->tempest.ready)return 0;
+            a->tempest.held=1;return tempest_fire(&a->tempest);
+        }
+        if(message[2]=='u'){
+            if(a->tempest.ready)return select_option(a);
+            a->tempest.held=0;return 0;
+        }
+    }
     if(message[0]=='k'&&x==KEY_CENTER&&a->game==ARCADE_POOL&&a->view==VIEW_PLAY){
         if(message[2]=='d'){
             if(a->pool.moving||a->pool.ended||a->pool.ball_in_hand||(!a->pool.local&&a->pool.turn==1))return 0;
@@ -502,6 +528,17 @@ int app_input(ArcadeApp *a, const char *message) {
             }
             if(a->game==ARCADE_MINES)return mines_touch(a,x,y);
             if (y < 48) return key(a, KEY_RETURN);
+            if(a->game==ARCADE_TEMPEST){
+                if(a->tempest.ready)return select_option(a);
+                int dx=x-TEMPEST_CX,dy=y-TEMPEST_CY;
+                if(dx*dx+dy*dy>24*24){
+                    int angle=original_angle(dy*112,dx*108)&1023;
+                    a->tempest.lane=(angle*TEMPEST_LANES/1024);
+                    a->tempest.wheel_carry=0;
+                }
+                (void)tempest_fire(&a->tempest);
+                return 1;
+            }
             if(a->game==ARCADE_ORBIT){
                 if(a->orbit.ready){
                     if(x<125)return key(a,KEY_LEFT);
@@ -540,6 +577,7 @@ int app_input(ArcadeApp *a, const char *message) {
     return 0;
 }
 int app_animated(const ArcadeApp *a) {
+    if(a->game==ARCADE_TEMPEST)return a->view==VIEW_PLAY&&!a->tempest.ready&&!a->tempest.ended;
     if(a->game==ARCADE_CRUSH)return a->view==VIEW_PLAY&&a->crush.animation&&!a->crush.game.paused;
     if(a->game==ARCADE_DIAMOND)return a->view==VIEW_PLAY&&diamond_animated(&a->diamond);
     if(a->game==ARCADE_ORBIT)return a->view==VIEW_PLAY&&!a->orbit.ready&&!a->orbit.ended;
@@ -550,6 +588,12 @@ int app_animated(const ArcadeApp *a) {
 }
 int app_tick(ArcadeApp *a, unsigned elapsed_ms) {
     if (!app_animated(a)) return 0;
+    if(a->game==ARCADE_TEMPEST){
+        tempest_step(&a->tempest,elapsed_ms);
+        save_best(a);
+        if(a->tempest.ended){a->view=VIEW_OVER;a->option=0;}
+        return elapsed_ms!=0;
+    }
     if(a->game==ARCADE_CRUSH)return crush_tick(&a->crush,elapsed_ms);
     if(a->game==ARCADE_DIAMOND){diamond_tick(&a->diamond,elapsed_ms);return 1;}
     if(a->game==ARCADE_ORBIT){
