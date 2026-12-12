@@ -56,6 +56,7 @@ jobs:
         run: |
           unzip -t dist/q2-arcade.zip
           python3 tests/check_art.py dist/q2-arcade.zip
+          python3 tools/game_covers.py --check dist/q2-arcade.zip
           unzip -p dist/q2-arcade.zip .arcade/q2app | grep -Fx 'row=games'
           test -x dist/.arcade/run
           test -s dist/.arcade/LICENSE.txt

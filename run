@@ -7,6 +7,14 @@ if [ "$1" != --service ]; then
     cp "$dir/q2-arcade" /tmp/q2-arcade.bin || exit 1
     chmod 755 /tmp/q2-arcade.bin || exit 1
     cp "$0" /tmp/q2-arcade.run || exit 1
+    # Firmware reads these before it paints. Copy atomically, never keep SD files open.
+    art=/tmp/q2-arcade.art
+    mkdir -p "$art" || exit 1
+    for cover in "$dir"/covers/*.jpg; do
+        [ -f "$cover" ] || continue
+        name=${cover##*/}
+        cp "$cover" "$art/$name.new" && mv -f "$art/$name.new" "$art/$name"
+    done
     cd /tmp || exit 1
     exec /bin/sh /tmp/q2-arcade.run --service
 fi
@@ -15,6 +23,8 @@ fi
     cleanup() {
         [ -z "$child" ] || { kill -TERM "$child" 2>/dev/null; wait "$child"; }
         rm -f "$pid" /tmp/q2-arcade.bin /tmp/q2-arcade.run /tmp/q2-arcade.browse.sock
+        rm -f /tmp/q2-arcade.art/*.jpg /tmp/q2-arcade.art/*.jpg.new
+        rmdir /tmp/q2-arcade.art 2>/dev/null || :
     }
     trap 'cleanup; exit 0' TERM INT
     /tmp/q2-arcade.bin --menu &
