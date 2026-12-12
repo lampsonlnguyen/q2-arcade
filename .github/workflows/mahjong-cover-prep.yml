@@ -1,0 +1,22 @@
+name: Materialize Mahjong cover
+on:
+  push:
+    branches: [feature/mahjong-cover-prep]
+permissions:
+  contents: read
+jobs:
+  cover:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - run: sudo apt-get update && sudo apt-get install -y python3-pil fonts-dejavu-core
+      - name: Render Mahjong cover JPEG
+        run: |
+          python3 - <<'PY'
+          import base64, io, sys
+          sys.path.insert(0, "tools")
+          import game_covers as c
+          b=io.BytesIO()
+          c.draw_cover("mahjong").save(b,"JPEG",quality=92,subsampling=0)
+          print("MAHJONG_JPEG "+base64.b64encode(b.getvalue()).decode("ascii"))
+          PY
