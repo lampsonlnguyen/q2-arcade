@@ -88,7 +88,7 @@ void crush_render(const CrushApp *a,uint32_t*d,unsigned s){
     border(d,s,36,7,303,40,banner_edge);
     fill(d,s,37,45,301,2,a->light?0x53cbd9:0x53658e);
     piece(d,s,41,9,0,a->light);
-    text(d,s,82,12,"DIAMOND CRUSH",2,banner_ink);
+    text(d,s,82,12,"DIAMOND BONDED",2,banner_ink);
     piece(d,s,298,9,1,a->light);
     text(d,s,82,35,"Q2 POD",1,banner_sub);
     text(d,s,232,35,"ENDLESS MATCH 3",1,banner_sub);
