@@ -48,20 +48,22 @@ int main(void){
     assert(arcade_has_cap("art\ncovers screen\r\n","covers"));
     assert(!arcade_has_cap("nocovers covers2\n","covers"));
     assert(!arcade_has_cap(0,"covers"));
-    assert(arcade_menu_reply("Q2SPOT/1\n50\tmenu\n",out,sizeof out,&music,1));
-    assert(strstr(out,"list\tcovers\tCover Flow\t\t\t\n"));
-    assert(strstr(out,"Music in Games\toff"));
-    assert(arcade_menu_reply("Q2SPOT/1\n51\tcovers\n",out,sizeof out,&music,1));
-    assert(!strncmp(out,"Q2SPOT/1\n51\tok\tcovers\t\n",strlen("Q2SPOT/1\n51\tok\tcovers\t\n")));
-    pos=out;
-    for(int i=0;i<15;i++){
-        char prefix[64];
-        assert(!strcmp(arcade_game_uri(ARCADE_SUDOKU+i),expected[i]));
-        strcpy(prefix,"screen\t");strcat(prefix,expected[i]);strcat(prefix,"\t");
-        const char *row=strstr(pos,prefix);assert(row);
-        pos=strstr(row,"\t\tcover\t\n");assert(pos);pos+=strlen("\t\tcover\t\n");
+    /* With covers the menu itself is Cover Flow: every game a cover, Music in Games last. */
+    for(int op=0;op<2;op++){
+        assert(arcade_menu_reply(op?"Q2SPOT/1\n51\tcovers\n":"Q2SPOT/1\n50\tmenu\n",out,sizeof out,&music,1));
+        const char *head=op?"Q2SPOT/1\n51\tok\tcovers\t\n":"Q2SPOT/1\n50\tok\tcovers\t\n";
+        assert(!strncmp(out,head,strlen(head)));
+        assert(!strstr(out,"list\t"));
+        pos=out;
+        for(int i=0;i<15;i++){
+            char prefix[64];
+            assert(!strcmp(arcade_game_uri(ARCADE_SUDOKU+i),expected[i]));
+            strcpy(prefix,"screen\t");strcat(prefix,expected[i]);strcat(prefix,"\t");
+            const char *row=strstr(pos,prefix);assert(row);
+            pos=strstr(row,"\t\tcover\t\n");assert(pos);pos+=strlen("\t\tcover\t\n");
+        }
+        assert(!strcmp(pos,"switch\tmusic\tMusic in Games\toff\t\t\n")&&!music);
     }
-    assert(!*pos && !music);
     assert(!arcade_game_uri(ARCADE_MENU));
     assert(arcade_menu_reply("Q2SPOT/1\n52\tcovers\n",out,sizeof out,&music,0));
     assert(strstr(out,"unsupported")&&!strstr(out,"screen\t"));

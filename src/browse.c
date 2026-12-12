@@ -50,7 +50,9 @@ static int append(char **at,size_t *left,const char *s){
     while(*s){if(*left<=1)return 0;*(*at)++=*s++;--*left;}
     **at=0;return 1;
 }
-/* Music in Games: a switch row after the games; its op flips *music. */
+/* The game selection. Where the firmware can (caps word covers), the menu itself is Cover Flow:
+ * a cover per game, then Music in Games as the last cover; elsewhere it is a list. covers is the
+ * same level, kept for a page that asks for it. Music in Games' op flips *music. */
 size_t arcade_menu_reply(const char *req,char *out,size_t capacity,int *music,int covers_supported){
     const char *magic="Q2SPOT/1\n";
     if(!req||!out||!capacity)return 0;
@@ -63,12 +65,11 @@ size_t arcade_menu_reply(const char *req,char *out,size_t capacity,int *music,in
     if(n==23&&*req&&*req!='\t'&&*req!='\r'&&*req!='\n')return 0;
     op[n]=0;
     char *at=out;size_t left=capacity;
-    int menu=eq(op,"menu"),flip=eq(op,"music"),covers=eq(op,"covers")&&covers_supported;
+    int flip=eq(op,"music"),covers=(eq(op,"menu")||eq(op,"covers"))&&covers_supported,menu=eq(op,"menu")||covers;
     if(flip)*music=!*music;
     if(!append(&at,&left,"Q2SPOT/1\n")||!append(&at,&left,id)||
        !append(&at,&left,covers?"\tok\tcovers\t\n":menu||flip?"\tok\t\t\n":"\tunsupported\t\t\n"))return 0;
-    if(menu&&covers_supported&&!append(&at,&left,"list\tcovers\tCover Flow\t\t\t\n"))return 0;
-    if(menu||covers)for(unsigned i=0;i<sizeof games/sizeof games[0];++i){
+    if(menu)for(unsigned i=0;i<sizeof games/sizeof games[0];++i){
         if(!append(&at,&left,"screen\t")||!append(&at,&left,games[i].uri)||
            !append(&at,&left,"\t")||!append(&at,&left,games[i].title)||
            !append(&at,&left,covers?"\t\tcover\t\n":"\t\t\t\n"))return 0;

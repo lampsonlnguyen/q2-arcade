@@ -15,9 +15,12 @@ def uris():
     # The native browser table is the single source of game URIs.
     return re.findall(r'\{"([a-z0-9-]+)","[^"]+",ARCADE_[A-Z_]+\}', (ROOT / "src/browse.c").read_text())
 
+# Covers that are not games: the Music in Games switch, the menu's last cover (no context).
+EXTRA = {"music": ""}
+
 def filename(uri):
     h = 2166136261
-    for byte in (uri + "\tcover").encode("utf-8"):
+    for byte in (uri + "\t" + ("" if uri in EXTRA else "cover")).encode("utf-8"):
         h = ((h ^ byte) * 16777619) & 0xffffffff
     return f"{h:08x}.jpg"
 
@@ -44,6 +47,7 @@ COVERS = {
  "diamond-crush": ("#45204a","#f2b0ff","DIAMOND|BONDED"),
  "tempest": ("#162745","#73f4ea","TEMPEST"),
  "mahjong": ("#103b35","#f2d489","MAHJONG"),
+ "music": ("#2a1b45","#ff9ad5","MUSIC IN|GAMES"),
 }
 FONT="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
@@ -150,6 +154,15 @@ def draw_cover(uri):
         d.line([p(-15,-7),p(-33,0),p(-15,7)],fill="#ffb347",width=4)
         for k in (1,2,3):
             q=p(26+k*22,0);d.ellipse((q[0]-3,q[1]-3,q[0]+3,q[1]+3),fill="#ffffff")
+    elif uri=="music":
+        # two beamed quavers over sound waves
+        for r,c in ((40,"#7a5aa8"),(66,"#5f4589"),(92,"#4a366c")):
+            d.arc((250-r,150-r,250+r,150+r),-50,50,fill=c,width=5)
+        d.ellipse((118,186,164,220),fill="#ffffff")
+        d.ellipse((196,170,242,204),fill="#ffffff")
+        d.rectangle((156,96,166,204),fill="#ffffff")
+        d.rectangle((234,80,244,188),fill="#ffffff")
+        d.polygon([(156,96),(244,80),(244,104),(156,120)],fill="#ff9ad5")
     elif uri=="minesweeper":
         for y in range(3):
             for x in range(5):
@@ -212,7 +225,7 @@ def draw_cover(uri):
     return im.resize((SIZE,SIZE),Image.Resampling.LANCZOS)
 
 def generate(output):
-    expected=uris()
+    expected=uris()+list(EXTRA)
     if len(expected)!=len(set(expected)) or set(expected)!=set(COVERS):
         raise ValueError("Cover art and browser game inventories differ")
     if len({filename(u) for u in expected})!=len(expected):
@@ -224,7 +237,7 @@ def generate(output):
         draw_cover(uri).save(output / filename(uri),"JPEG",quality=92,subsampling=0)
 
 def package(output):
-    expected = uris()
+    expected = uris() + list(EXTRA)
     source = ROOT / "assets" / "covers"
     actual = {p.stem for p in source.glob("*.jpg")}
     if len(expected) != len(set(expected)) or actual != set(expected):
@@ -251,12 +264,12 @@ def package(output):
         shutil.copyfile(src, output / filename(uri))
 
 def check(package):
-    expected = {".arcade/covers/" + filename(uri) for uri in uris()}
+    expected = {".arcade/covers/" + filename(uri) for uri in uris() + list(EXTRA)}
     if not expected:
         raise ValueError("No covers expected")
     source = ROOT / "assets" / "covers"
-    by_name = {".arcade/covers/" + filename(uri): source / (uri + ".jpg") for uri in uris()}
-    if {p.stem for p in source.glob("*.jpg")} != set(uris()):
+    by_name = {".arcade/covers/" + filename(uri): source / (uri + ".jpg") for uri in uris() + list(EXTRA)}
+    if {p.stem for p in source.glob("*.jpg")} != set(uris()) | set(EXTRA):
         raise ValueError("Committed cover inventory mismatch")
     seen = set()
     with zipfile.ZipFile(package) as archive:

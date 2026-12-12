@@ -67,7 +67,7 @@ The 15 editable JPEGs are checked in under `assets/covers/`, named by game URI. 
 
 ### Controls
 
-The native Q2 Pod launcher contains fifteen games. On firmware advertising `covers`, select **Cover Flow** at the top of Arcade to browse every game with a dedicated illustrated game cover (128 x 128 JPEG) from [assets/covers](assets/covers). Turn the wheel or swipe, press Centre or tap the centred cover to launch, and press Return to go back to the ordinary list. Music in Games remains in the list; older firmware retains the existing list without the Cover Flow entry. No separate on-device renderer or image decoder is needed. Turn the wheel to scroll and press Centre to open a game. The firmware draws the list, status bar, theme and transitions. Touch selection is also supported.
+The native Q2 Pod launcher contains fifteen games. On firmware advertising `covers`, Arcade opens straight into Cover Flow: every game is a cover with its own illustration (128 x 128 JPEG) from [assets/covers](assets/covers), and **Music in Games** is the last cover, its caption showing on or off. Turn the wheel or swipe, press Centre or tap the centred cover to launch a game (or flip Music in Games), and press Return to leave Arcade. The firmware draws Cover Flow, so no on-device renderer or image decoder is needed. Older firmware shows the same games as an ordinary list, with Music in Games as the last row; turn the wheel to scroll and press Centre or tap to open a game.
 
 | Game | Controls | Goal |
 | --- | --- | --- |
