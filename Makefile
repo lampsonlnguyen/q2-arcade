@@ -51,6 +51,15 @@ $(CARD)/LICENSE.txt: LICENSE
 $(ART_FILES) &: tools/icons.py
 	$(PYTHON) tools/icons.py --output $(CARD)
 
+# Real gameplay thumbnails, generated on the build host (Pillow already required for sprites).
+build/cover-capture: tools/capture_covers.c $(SOURCES) src/browse.c src/browse.h src/app.h src/font.h src/theme.h $(wildcard core/*.h) $(DIAMOND_HEADERS) $(CRUSH_HEADERS) build/crush/sprites.inc
+	mkdir -p $(@D)
+	$(CC) $(CFLAGS) -std=c11 -Isrc -Icore -Ibuild/crush -o $@ tools/capture_covers.c $(SOURCES) src/browse.c
+
+build/covers.stamp: build/cover-capture tools/game_covers.py
+	$(PYTHON) tools/game_covers.py --renderer build/cover-capture --output $(CARD)/covers
+	touch $@
+
 $(CARD)/run: run
 	mkdir -p $(@D)
 	tr -d '\r' < $< > $@
@@ -72,8 +81,9 @@ $(CARD)/diamond-crush/LICENSE: $(CRUSH_DIR)/LICENSE
 	mkdir -p $(@D)
 	cp $< $@
 
-dist/q2-arcade.zip: $(CARD)/run $(CARD)/q2-arcade $(CARD)/q2app $(CARD)/LICENSE.txt $(ART_FILES) $(CARD)/diamond-crush/audio-worker $(CARD)/diamond-crush/LICENSE $(CRUSH_PACKAGED_SOUNDS)
-	cd dist && rm -f q2-arcade.zip && zip -q q2-arcade.zip $(patsubst dist/%,%,$^)
+dist/q2-arcade.zip: $(CARD)/run $(CARD)/q2-arcade $(CARD)/q2app $(CARD)/LICENSE.txt $(ART_FILES) $(CARD)/diamond-crush/audio-worker $(CARD)/diamond-crush/LICENSE $(CRUSH_PACKAGED_SOUNDS) build/covers.stamp
+	cd dist && rm -f q2-arcade.zip && zip -q q2-arcade.zip $(patsubst dist/%,%,$(filter-out build/covers.stamp,$^)) .arcade/covers/*.jpg
+	$(PYTHON) tools/game_covers.py --check $@
 
 build/app-test build/menu-theme-test build/browse-test: $(DIAMOND) $(DIAMOND_HEADERS) $(CRUSH) $(CRUSH_HEADERS) build/crush/sprites.inc
 

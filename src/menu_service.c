@@ -20,6 +20,15 @@ static void set_music(int on){
     int fd=(int)sc(OPEN,(long)MUSIC_OFF,0x80000|0x100|1,0644,0,0,0);
     if(fd>=0)close_fd(fd);
 }
+static int supports_covers(void){
+    char caps[4096];
+    int fd=(int)sc(OPEN,(long)"/tmp/q2-addon.caps",0x80000,0,0,0,0);
+    if(fd<0)return 0;
+    long n=sc(READ,fd,(long)caps,sizeof caps-1,0,0,0);
+    close_fd(fd);
+    if(n<=0||n>=(long)sizeof caps-1)return 0;
+    caps[n]=0;return arcade_has_cap(caps,"covers");
+}
 static void reply(int fd){
     char request[8193],out[1024];unsigned used=0;
     long timeout[2]={2,0};
@@ -35,7 +44,7 @@ static void reply(int fd){
     if(used==sizeof request-1)return;
     request[used]=0;
     int music=arcade_music(),was=music;
-    size_t len=arcade_menu_reply(request,out,sizeof out,&music),sent=0;
+    size_t len=arcade_menu_reply(request,out,sizeof out,&music,supports_covers()),sent=0;
     if(music!=was)set_music(music);
     while(sent<len){
         long n=sc(SEND,fd,(long)(out+sent),len-sent,0x4000,0,0);
