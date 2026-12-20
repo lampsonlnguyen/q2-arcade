@@ -3,7 +3,12 @@
 pid=/tmp/q2-arcade
 if [ "$1" != --service ]; then
     [ -f "$pid" ] && kill -0 "$(cat "$pid")" 2>/dev/null && exit 0
-    dir=$(cd "$(dirname "$0")" && pwd) || exit 1
+    # Q2 Pod sets Q2_APP_DIR (.arcade or .q2/apps/arcade); older firmware: from $0.
+    if [ -z "${Q2_APP_DIR:-}" ]; then
+        Q2_APP_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd) || exit 1
+    fi
+    export Q2_APP_DIR
+    dir=$Q2_APP_DIR
     cp "$dir/q2-arcade" /tmp/q2-arcade.bin || exit 1
     chmod 755 /tmp/q2-arcade.bin || exit 1
     cp "$0" /tmp/q2-arcade.run || exit 1

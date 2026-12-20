@@ -24,24 +24,37 @@ enum { SYS_FORK=4002,SYS_EXECVE=4011,SYS_WAIT4=4114,
        O_WRONLY=1,O_RDWR=2,O_CREAT=0x100,O_TRUNC=0x200,O_CLOEXEC=0x80000,
        MSG_DONTWAIT=0x40,FRAME_MS=17 };
 #define INPUT_SOCKET "/tmp/q2-arcade.input.sock"
-#define SAVE_FILE "/mnt/mmc/.arcade/highscores"
-#define SAVE_TEMP "/mnt/mmc/.arcade/highscores.new"
-#define DIAMOND_FILE "/mnt/mmc/.arcade/diamond-says.best"
-#define DIAMOND_LEGACY "/mnt/mmc/.diamond-says/best"
-#define CRUSH_BEST "/mnt/mmc/.arcade/diamond-crush.best"
-#define CRUSH_AUDIO "/mnt/mmc/.arcade/diamond-crush/audio-worker"
-#define MAHJONG_FILE "/mnt/mmc/.arcade/mahjong.state"
-#define MAHJONG_LEGACY "/mnt/mmc/.mahjong/state"
+#define Q2_APP_ID "arcade"
+#include "q2_app_dir_fs.h"
+/* "<another app's folder>/name", wherever Q2 Pod keeps that app. */
+static const char *other_app_path(const char *id,const char *name) {
+    static char path[256];
+    if(!q2fs_join(path,sizeof path,q2_other_app_dir(id),"/",name))path[0]=0;
+    return path;
+}
+#define SAVE_FILE q2_app_path("highscores")
+#define SAVE_TEMP q2_app_path("highscores.new")
+#define DIAMOND_FILE q2_app_path("diamond-says.best")
+#define DIAMOND_FILE_NEW q2_app_path("diamond-says.best.new")
+#define DIAMOND_LEGACY other_app_path("diamond-says","best")
+#define CRUSH_BEST q2_app_path("diamond-crush.best")
+#define CRUSH_BEST_NEW q2_app_path("diamond-crush.best.new")
+#define CRUSH_AUDIO q2_app_path("diamond-crush/audio-worker")
+#define MAHJONG_FILE q2_app_path("mahjong.state")
+#define MAHJONG_FILE_NEW q2_app_path("mahjong.state.new")
+#define MAHJONG_LEGACY other_app_path("mahjong","state")
 #define MAHJONG_VERSION 0x4d4a0001u
 struct mahjong_save { u32 version; struct mj_game board; };
-#define SOL_FILE "/mnt/mmc/.arcade/solitaire"
-#define SOL_TEMP "/mnt/mmc/.arcade/solitaire.new"
+#define SOL_FILE q2_app_path("solitaire")
+#define SOL_TEMP q2_app_path("solitaire.new")
 #define SOL_FIRMWARE "/mnt/data/ringnav-solitaire"
 #define SAVE_MAGIC 0x51324143u
 static ArcadeApp app;
 static u32 crush_saved_best,tempest_saved_best,asteroids_saved_best;
-#define TEMPEST_BEST "/mnt/mmc/.arcade/tempest.best"
-#define ASTEROIDS_BEST "/mnt/mmc/.arcade/asteroids.best"
+#define TEMPEST_BEST q2_app_path("tempest.best")
+#define TEMPEST_BEST_NEW q2_app_path("tempest.best.new")
+#define ASTEROIDS_BEST q2_app_path("asteroids.best")
+#define ASTEROIDS_BEST_NEW q2_app_path("asteroids.best.new")
 
 void *memset(void *dest,int value,__SIZE_TYPE__ length) {
     unsigned char *p=dest;
@@ -138,25 +151,25 @@ static int load_mahjong(const char *path) {
 static void save_games(void) {
     if(app.mahjong_dirty){
         struct mahjong_save file={MAHJONG_VERSION,app.mahjong.mj_game};
-        if(write_save(MAHJONG_FILE,MAHJONG_FILE ".new",&file,sizeof file)){
+        if(write_save(MAHJONG_FILE,MAHJONG_FILE_NEW,&file,sizeof file)){
             app.mahjong_dirty=0;
             app.mahjong.save_failed=0;
         }else app.mahjong.save_failed=1;
     }
     if(app.best_tempest>tempest_saved_best &&
-       write_save(TEMPEST_BEST,TEMPEST_BEST ".new",&app.best_tempest,sizeof app.best_tempest))
+       write_save(TEMPEST_BEST,TEMPEST_BEST_NEW,&app.best_tempest,sizeof app.best_tempest))
         tempest_saved_best=app.best_tempest;
     if(app.best_asteroids>asteroids_saved_best &&
-       write_save(ASTEROIDS_BEST,ASTEROIDS_BEST ".new",&app.best_asteroids,sizeof app.best_asteroids))
+       write_save(ASTEROIDS_BEST,ASTEROIDS_BEST_NEW,&app.best_asteroids,sizeof app.best_asteroids))
         asteroids_saved_best=app.best_asteroids;
     if(app.dirty)save();
     if(app.crush.game.best>crush_saved_best &&
-       write_save(CRUSH_BEST,CRUSH_BEST ".new",&app.crush.game.best,sizeof app.crush.game.best))
+       write_save(CRUSH_BEST,CRUSH_BEST_NEW,&app.crush.game.best,sizeof app.crush.game.best))
         crush_saved_best=app.crush.game.best;
     if(app.solitaire_dirty && write_save(SOL_FILE,SOL_TEMP,&app.solitaire,sizeof app.solitaire))
         app.solitaire_dirty=0;
     if(app.diamond.save_pending &&
-       write_save(DIAMOND_FILE,DIAMOND_FILE ".new",&app.diamond.best,sizeof app.diamond.best))
+       write_save(DIAMOND_FILE,DIAMOND_FILE_NEW,&app.diamond.best,sizeof app.diamond.best))
         app.diamond.save_pending=0;
 }
 /* Small optional Q2 MCU click effect. A short-lived child runs the firmware's
@@ -289,6 +302,7 @@ static int is_menu(const char *arg){
 }
 int q2_main(int argc,char **argv) {
     char **env=argv+argc+1;
+    q2_app_dir_init(argc,argv);
     if(argc>1&&is_menu(argv[1]))return arcade_menu_serve();
     crush_env=env;
     crush_device=argc>1?argv[1]:"plughw:0,0";

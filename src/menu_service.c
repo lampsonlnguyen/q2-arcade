@@ -6,8 +6,11 @@ enum {READ=4003,OPEN=4005,CLOSE=4006,UNLINK=4010,ACCEPT=4168,BIND=4169,
 #define SOCK "/tmp/q2-arcade.browse.sock"
 /* Music in Games is on unless this file is there (2.0 on). Before 2.0 it was off unless
  * /mnt/mmc/.arcade/music was there; that file is now dropped when the switch is turned off. */
-#define MUSIC_OFF "/mnt/mmc/.arcade/music-off"
-#define MUSIC_OLD "/mnt/mmc/.arcade/music"
+#define Q2_APP_ID "arcade"
+#define Q2FS_SC sc
+#include "q2_app_dir_fs.h"
+#define MUSIC_OFF q2_app_path("music-off")
+#define MUSIC_OLD q2_app_path("music")
 static void close_fd(int fd){sc(CLOSE,fd,0,0,0,0,0);}
 int arcade_music(void){
     int fd=(int)sc(OPEN,(long)MUSIC_OFF,0x80000,0,0,0,0);
