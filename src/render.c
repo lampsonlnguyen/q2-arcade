@@ -155,7 +155,7 @@ static void popup(u32 *d,unsigned s,const ArcadeApp *a,const char *title,const c
 /* The in-app list, the firmware's own page when it starts Arcade: its rows, and its chosen row. */
 static void menu(u32*d,unsigned s,const ArcadeApp *a) {
     static const char*const names[]={"Sudoku","Bricks","Solitaire","Snake","Pong","Tetris","Breakout",
-        "Asteroids","Minesweeper","8-Ball Pool","Orbit","Diamond Says","Diamond Bonded","Tempest","Mahjong","Burrow"};
+        "Asteroids","Minesweeper","8-Ball Pool","Orbit","Diamond Says","Diamond Bonded","Tempest","Mahjong","Oni Out"};
     int first=app_menu_first(a),h=arcade_row_h(T);
     bar(d,s,"Arcade");
     for(int row=0;row<app_menu_visible(a)&&first+row<ARCADE_GAME_COUNT-ARCADE_SUDOKU;row++){
@@ -899,15 +899,16 @@ static void tempest_render(u32*d,unsigned s,const ArcadeApp*a){
     }
     text(d,s,187,297,18,"Wheel: steer   Centre: fire   Back: pause",0xb4c7e3,CAPTION,MID);
 }
-/* Burrow: a garden cut away, warm earth with dark tunnels. The earth is drawn once for each maze
- * and kept; the mole, the beetles and what they eat go over it. Sizes in 1/16 px. */
-static const struct {u32 earth,rim,tunnel,grass;} garden[BUR_MAZES]={
-    {0x6b4529,0x9c6b41,0x21140d,0x4f8a3c},{0x7c3f2c,0xb26a4a,0x260f0b,0x6d8f35},
-    {0x4a5236,0x7d8857,0x14180d,0x3f7d55},{0x514458,0x84718f,0x17111c,0x55737e}};
-static u32 bur_soil[SCREEN_W*SCREEN_H];
-static u32 bur_sown[SCREEN_W*SCREEN_H];           /* the earth with this garden's seeds on it */
-static unsigned char bur_seeds[BUR_ROWS][BUR_COLS]; /* the seeds drawn there */
-static int bur_soil_of=-1;
+/* Oni Out: a temple garden at night. Raked gravel and hedge between stone-edged paths, under the
+ * tiles of an eave, drawn once for each maze and kept; everything that moves goes over it.
+ * Sizes in 1/16 px. */
+static const struct {u32 wall,rake,rim,path,tile;} court[ONI_MAZES]={
+    {0x8d8474,0xb0a692,0xd8cfb8,0x1d1a22,0x39425a},{0x2f5a3c,0x3f7550,0x8fae7c,0x141a18,0x4a3a3a},
+    {0x8c3327,0xa9473a,0xe0a06c,0x1f1216,0x33313d},{0x56486e,0x6d5d8a,0xb9a6d6,0x15121f,0x2c4654}};
+static u32 oni_soil[SCREEN_W*SCREEN_H];
+static u32 oni_sown[SCREEN_W*SCREEN_H];           /* the garden with this night's beans on it */
+static unsigned char oni_beans[ONI_ROWS][ONI_COLS]; /* the beans drawn there */
+static int oni_soil_of=-1;
 static u32 mix(u32 a,u32 b,int k){ /* k of 16 of b */
     u32 out=0;
     for(int c=0;c<24;c+=8)out|=((((a>>c)&255)*(u32)(16-k)+((b>>c)&255)*(u32)k)/16)<<c;
@@ -927,16 +928,16 @@ static int root_fast(unsigned v){ /* root() counts up; a frame here needs thousa
     }
     return (int)r;
 }
-/* Squared distance, 1/16 px, from a pixel to the nearest tunnel's middle line. */
-static int bur_reach(int maze,int px,int py){
-    int c=px/BUR_CELL,r=py/BUR_CELL,best=1<<20;
+/* Squared distance, 1/16 px, from a pixel to the nearest path's middle line. */
+static int oni_reach(int maze,int px,int py){
+    int c=px/ONI_CELL,r=py/ONI_CELL,best=1<<20;
     for(int rr=r-1;rr<=r+1;rr++)for(int cc=c-1;cc<=c+1;cc++){
-        if(cc<-1||cc>BUR_COLS||rr<0||rr>=BUR_ROWS||!bur_open(maze,cc,rr))continue;
-        int dx=(px-cc*BUR_CELL)*16+8-BUR_CELL*8,dy=(py-rr*BUR_CELL)*16+8-BUR_CELL*8;
+        if(cc<-1||cc>ONI_COLS||rr<0||rr>=ONI_ROWS||!oni_open(maze,cc,rr))continue;
+        int dx=(px-cc*ONI_CELL)*16+8-ONI_CELL*8,dy=(py-rr*ONI_CELL)*16+8-ONI_CELL*8;
         for(int dir=0;dir<4;dir++){ /* half way to each open neighbour */
-            int sc=bur_step_c(dir),sr=bur_step_r(dir),ex=dx,ey=dy;
-            if(bur_open(maze,cc+sc,rr+sr)){
-                int along=dx*sc+dy*sr,half=BUR_CELL*8;
+            int sc=oni_step_c(dir),sr=oni_step_r(dir),ex=dx,ey=dy;
+            if(oni_open(maze,cc+sc,rr+sr)){
+                int along=dx*sc+dy*sr,half=ONI_CELL*8;
                 along=along<0?0:along>half?half:along;
                 ex-=along*sc;ey-=along*sr;
             }
@@ -946,34 +947,37 @@ static int bur_reach(int maze,int px,int py){
     }
     return best;
 }
-static void bur_dig(int maze){
-    enum{IN=100,RIM=122,W=BUR_COLS*BUR_CELL,H=BUR_ROWS*BUR_CELL}; /* a tunnel's half width, and its rim's */
-    u32 earth=garden[maze].earth,rim=garden[maze].rim,tunnel=garden[maze].tunnel,grass=garden[maze].grass;
+static void oni_lay(int maze){
+    enum{IN=100,RIM=122,W=ONI_COLS*ONI_CELL,H=ONI_ROWS*ONI_CELL}; /* a path's half width, and its rim's */
+    u32 wall=court[maze].wall,rake=court[maze].rake,rim=court[maze].rim,path=court[maze].path,tile=court[maze].tile;
     for(int y=0;y<SCREEN_H;y++)for(int x=0;x<SCREEN_W;x++){
-        unsigned g=grain(x,y),clod=grain(x/5+y/7,y/4);
-        u32 c=mix(earth,0,(int)(clod%3)+(g%11==0?3:0));
-        if(g%61==0)c=mix(c,rim,9);
-        int blade=BUR_Y-7+(int)(grain(x/2,3)%6); /* the lawn's edge over the earth */
-        if(y<blade)c=mix(grass,0,10-(y>blade-3?5:0)+(int)(grain(x/2,y/6)%2));
-        int fx=x-BUR_X,fy=y-BUR_Y;
-        if(fy>=0&&fy<H&&fx>=-BUR_X&&fx<W+BUR_X){
-            int past=fx<0||fx>=W,dd=past?1<<20:bur_reach(maze,fx,fy);
+        unsigned g=grain(x,y);
+        int bend=x%30,line=(y+(bend<15?bend:30-bend)/3)%5; /* the rake's waves */
+        u32 c=mix(line==0?rake:line==1?mix(wall,0,4):wall,0,2+(int)(g%5==0));
+        /* round tile ends along the eave, 16 px each */
+        int ex=x%16-8,ey=y-(ONI_Y-12),end=ex*ex+ey*ey;
+        if(y<ONI_Y-12||end<56)c=mix(tile,0,(x%16==0?8:2)+(y%6==0?3:0));
+        if(y>=ONI_Y-18&&end<56)c=end<30?mix(tile,0xffffff,end<8?2:1):mix(tile,0,6);
+        else if(y>=ONI_Y-12&&y<ONI_Y-3)c=mix(c,0,6); /* its shade */
+        int fx=x-ONI_X,fy=y-ONI_Y;
+        if(fy>=0&&fy<H&&fx>=-ONI_X&&fx<W+ONI_X){
+            int past=fx<0||fx>=W,dd=past?1<<20:oni_reach(maze,fx,fy);
             if(past){ /* the way round runs off the glass */
-                int row=fy/BUR_CELL;
-                if(bur_open(maze,0,row)){int dy=(fy-row*BUR_CELL)*16+8-BUR_CELL*8;dd=dy*dy;}
+                int row=fy/ONI_CELL;
+                if(oni_open(maze,0,row)){int dy=(fy-row*ONI_CELL)*16+8-ONI_CELL*8;dd=dy*dy;}
             }
             if(dd<(RIM+16)*(RIM+16)){
                 int v=root_fast((unsigned)dd);
                 if(v>=RIM)c=mix(rim,c,v-RIM);
                 else if(v>=IN+16)c=rim;
-                else if(v>=IN)c=mix(tunnel,rim,v-IN);
-                else c=g%23==0?mix(tunnel,rim,3):tunnel;
+                else if(v>=IN)c=mix(path,rim,v-IN);
+                else c=g%23==0?mix(path,rim,2):path;
             }
         }
-        bur_soil[x*SCREEN_H+SCREEN_H-1-y]=bur_sown[x*SCREEN_H+SCREEN_H-1-y]=0xff000000u|c;
+        oni_soil[x*SCREEN_H+SCREEN_H-1-y]=oni_sown[x*SCREEN_H+SCREEN_H-1-y]=0xff000000u|c;
     }
-    for(int r=0;r<BUR_ROWS;r++)for(int c=0;c<BUR_COLS;c++)bur_seeds[r][c]=0;
-    bur_soil_of=maze;
+    for(int r=0;r<ONI_ROWS;r++)for(int c=0;c<ONI_COLS;c++)oni_beans[r][c]=0;
+    oni_soil_of=maze;
 }
 /* An antialiased ellipse, its long half rx along (co, si) in 65536ths. */
 static void blob(u32*d,unsigned s,int cx,int cy,int rx,int ry,int co,int si,u32 color,int alpha){
@@ -992,197 +996,220 @@ static void blob(u32*d,unsigned s,int cx,int cy,int rx,int ry,int co,int si,u32 
         if(k>0)dab(d,s,x,y,color,(unsigned)(k>=16?alpha:alpha*k/16));
     }
 }
-/* Only the seeds that came or went since the last frame are drawn. */
-static void bur_sow(const Q2Burrow*g){
+/* Only the beans that came or went since the last frame are drawn. */
+static void oni_sow(const Q2Oni*g){
     int shade=dimmed;
     dimmed=0;
-    for(int r=0;r<BUR_ROWS;r++)for(int c=0;c<BUR_COLS;c++){
-        int seed=g->food[r][c]==BUR_SEED,left=BUR_X+c*BUR_CELL,top=BUR_Y+r*BUR_CELL;
-        if(seed==bur_seeds[r][c])continue;
-        bur_seeds[r][c]=(unsigned char)seed;
-        if(seed)blob(bur_sown,SCREEN_H,left*16+BUR_CELL*8,top*16+BUR_CELL*8,30,19,46341,(r+c)&1?46341:-46341,0xf3dfa6,255);
-        else for(int x=left;x<left+BUR_CELL;x++)for(int y=top;y<top+BUR_CELL;y++)
-            bur_sown[x*SCREEN_H+SCREEN_H-1-y]=bur_soil[x*SCREEN_H+SCREEN_H-1-y];
+    for(int r=0;r<ONI_ROWS;r++)for(int c=0;c<ONI_COLS;c++){
+        int seed=g->food[r][c]==ONI_BEAN,left=ONI_X+c*ONI_CELL,top=ONI_Y+r*ONI_CELL;
+        if(seed==oni_beans[r][c])continue;
+        oni_beans[r][c]=(unsigned char)seed;
+        if(seed)blob(oni_sown,SCREEN_H,left*16+ONI_CELL*8,top*16+ONI_CELL*8,30,19,46341,(r+c)&1?46341:-46341,0xf3dfa6,255);
+        else for(int x=left;x<left+ONI_CELL;x++)for(int y=top;y<top+ONI_CELL;y++)
+            oni_sown[x*SCREEN_H+SCREEN_H-1-y]=oni_soil[x*SCREEN_H+SCREEN_H-1-y];
     }
     dimmed=shade;
 }
-static void bur_disc(u32*d,unsigned s,int cx,int cy,int r,u32 color,int alpha){blob(d,s,cx,cy,r,r,65536,0,color,alpha);}
+static void oni_disc(u32*d,unsigned s,int cx,int cy,int r,u32 color,int alpha){blob(d,s,cx,cy,r,r,65536,0,color,alpha);}
 /* (u, v) along and across a heading, onto the screen */
-typedef struct {int x,y,co,si;} BurPose;
-static int pose_x(const BurPose*p,int u,int v){return p->x+(int)(((long long)u*p->co-(long long)v*p->si)>>16);}
-static int pose_y(const BurPose*p,int u,int v){return p->y+(int)(((long long)u*p->si+(long long)v*p->co)>>16);}
-static void part(u32*d,unsigned s,const BurPose*p,int u,int v,int ru,int rv,u32 c){
+typedef struct {int x,y,co,si;} OniPose;
+static int pose_x(const OniPose*p,int u,int v){return p->x+(int)(((long long)u*p->co-(long long)v*p->si)>>16);}
+static int pose_y(const OniPose*p,int u,int v){return p->y+(int)(((long long)u*p->si+(long long)v*p->co)>>16);}
+static void part(u32*d,unsigned s,const OniPose*p,int u,int v,int ru,int rv,u32 c){
     blob(d,s,pose_x(p,u,v),pose_y(p,u,v),ru,rv,p->co,p->si,c,255);
 }
-/* From above: velvet body, spade paws rowing at the sides, pink snout and a miner's lamp. */
-static void mole(u32*d,unsigned s,int x,int y,int angle,int size,int stride,int lamp){
-    BurPose p={x,y,ast_cos(angle),ast_sin(angle)};
+/* The hero: a golden daruma, the round doll that always gets back up. It rocks from side to side
+ * as it goes and looks where it is headed; caught, it tumbles. */
+static void daruma(u32*d,unsigned s,int x,int y,int tilt,int look,int size,int glad){
+    OniPose p={x,y,ast_cos(tilt),ast_sin(tilt)};
+    int lx=oni_step_c(look)*14,ly=oni_step_r(look)*10;
     #define Z(n) ((n)*size/16)
-    int row=stride<8?stride-4:12-stride; /* -4..4 */
+    part(d,s,&p,0,Z(6),Z(108),Z(104),0xb8780f);
+    part(d,s,&p,0,0,Z(104),Z(98),0xf4bd2c);
+    part(d,s,&p,Z(-40),Z(-58),Z(26),Z(14),0xffe58c);
+    for(int side=-1;side<=1;side+=2)part(d,s,&p,Z(side*62),Z(56),Z(22),Z(10),0xd23c2a); /* painted trim */
+    part(d,s,&p,0,Z(70),Z(20),Z(16),0xd23c2a);
+    part(d,s,&p,Z(lx),Z(ly-12),Z(76),Z(50),0xfff0d6);                    /* the face */
     for(int side=-1;side<=1;side+=2){
-        part(d,s,&p,Z(34+side*row*7),Z(side*74),Z(34),Z(22),0xf0a58c);
-        part(d,s,&p,Z(-66-side*row*5),Z(side*56),Z(20),Z(16),0xd98a74);
-    }
-    part(d,s,&p,Z(-112),0,Z(24),Z(8),0xd98a74);
-    part(d,s,&p,Z(-14),0,Z(100),Z(78),0x4c4a5e);
-    part(d,s,&p,Z(-30),0,Z(68),Z(50),0x67647d);
-    part(d,s,&p,Z(62),0,Z(48),Z(44),0x5a576e);
-    part(d,s,&p,Z(102),0,Z(24),Z(22),0xff9db0);
-    for(int side=-1;side<=1;side+=2)part(d,s,&p,Z(72),Z(side*24),Z(10),Z(10),0x0b0a10);
-    part(d,s,&p,Z(36),0,Z(20),Z(24),lamp?0xfff3b0:0xb9b4c9);
-    #undef Z
-}
-static void beetle(u32*d,unsigned s,int x,int y,int dir,int size,int stride,u32 shell,int scared){
-    int angle=dir*256+768;
-    BurPose p={x,y,ast_cos(angle),ast_sin(angle)};
-    #define Z(n) ((n)*size/16)
-    u32 leg=scared?0x9a917c:0x0d0b0a,head=scared?0xb8ae96:0x2a2422;
-    int row=(stride<4?stride:8-stride)*5-10;
-    ast_clip_top=0;
-    for(int side=-1;side<=1;side+=2){
-        for(int i=-1;i<=1;i++){
-            int kick=(i&1?row:-row)*side;
-            int kx=pose_x(&p,Z(i*44-8+kick/2),Z(side*84)),ky=pose_y(&p,Z(i*44-8+kick/2),Z(side*84));
-            u32 c=shaded(scared?leg:0x8d7b66);
-            ast_wu(d,s,pose_x(&p,Z(i*30-6),Z(side*40))-8,pose_y(&p,Z(i*30-6),Z(side*40))-8,kx-8,ky-8,c,255);
-            ast_wu(d,s,kx-8,ky-8,pose_x(&p,Z(i*62-8+kick),Z(side*108))-8,pose_y(&p,Z(i*62-8+kick),Z(side*108))-8,c,255);
-        }
-        part(d,s,&p,Z(94),Z(side*26),Z(24),Z(9),scared?leg:0xd8c7a8); /* jaws */
-    }
-    part(d,s,&p,Z(62),0,Z(36),Z(40),head);
-    part(d,s,&p,Z(-12),0,Z(80),Z(64),mix(shell,0,7));
-    for(int side=-1;side<=1;side+=2){
-        part(d,s,&p,Z(-14),Z(side*30),Z(70),Z(28),shell);
-        part(d,s,&p,Z(4),Z(side*36),Z(28),Z(9),mix(shell,0xffffff,8));
-        part(d,s,&p,Z(72),Z(side*22),Z(12),Z(12),scared?0x3a3428:0xffffff);
+        part(d,s,&p,Z(lx+side*36),Z(ly-46),Z(34),Z(12),0x241a18);         /* brows */
+        part(d,s,&p,Z(lx+side*32),Z(ly-14),Z(23),Z(23),0xffffff);
+        if(glad)part(d,s,&p,Z(lx+side*32),Z(ly-14),Z(20),Z(9),0x241a18);
+        else part(d,s,&p,Z(lx*3/2+side*32),Z(ly*3/2-14),Z(13),Z(14),0x241a18);
+        part(d,s,&p,Z(lx+side*26),Z(ly+22),Z(26),Z(8),0x241a18);          /* moustache */
     }
     #undef Z
 }
-static void glowcap(u32*d,unsigned s,int cx,int cy,int pulse){
-    bur_disc(d,s,cx,cy-8,150+pulse*4,0x58f0c0,34);
-    bur_disc(d,s,cx,cy-8,110+pulse*3,0x58f0c0,44);
-    blob(d,s,cx,cy+44,30,46,65536,0,0xf4ead2,255);
-    blob(d,s,cx,cy-12,88,60,65536,0,0x37c89b,255);
-    blob(d,s,cx-22,cy-34,34,18,65536,0,0x9ffbe0,255);
-    bur_disc(d,s,cx+38,cy-14,14,0xd6fff2,255);
+/* An oni: horns, wild hair, fangs, a tiger-skin cloth and an iron club. */
+static void oni_foe(u32*d,unsigned s,int x,int y,int dir,int size,int stride,u32 skin,int scared){
+    OniPose p={x,y,65536,0};
+    int walk=stride<4?stride*8-12:44-stride*8,flip=dir==ONI_LEFT?-1:1;    /* -12..12 */
+    int lx=oni_step_c(dir)*12,ly=oni_step_r(dir)*8;
+    u32 dark=mix(skin,0,6),hair=scared?0x8f8a94:0x1b1418,horn=scared?0xd8d4c8:0xffefc2;
+    #define Z(n) ((n)*size/16)
+    if(!scared){ /* the club, over its shoulder */
+        part(d,s,&p,Z(flip*86),Z(20+walk/2),Z(12),Z(46),0x8b93a3);
+        part(d,s,&p,Z(flip*88),Z(-22+walk/2),Z(20),Z(34),0x5b6474);
+        part(d,s,&p,Z(flip*82),Z(-28+walk/2),Z(7),Z(8),0xd5dbe6);
+    }
+    part(d,s,&p,Z(-28),Z(100-walk),Z(24),Z(14),dark);
+    part(d,s,&p,Z(28),Z(100+walk),Z(24),Z(14),dark);
+    part(d,s,&p,0,Z(52),Z(54),Z(40),skin);
+    part(d,s,&p,0,Z(72),Z(52),Z(22),scared?0xc9c4b4:0xf2c230);
+    for(int i=-1;i<=1;i++)part(d,s,&p,Z(i*28),Z(72),Z(7),Z(17),0x2a1c14);
+    for(int side=-1;side<=1;side+=2){
+        int lift=scared?-50:0; /* hands up when it runs */
+        part(d,s,&p,Z(side*62),Z(46+lift-side*walk/2),Z(18),Z(22),skin);
+        part(d,s,&p,Z(side*38),Z(-92),Z(12),Z(28),horn);
+    }
+    part(d,s,&p,0,Z(-46),Z(74),Z(42),hair);
+    part(d,s,&p,Z(-62),Z(-24),Z(20),Z(26),hair);
+    part(d,s,&p,Z(62),Z(-24),Z(20),Z(26),hair);
+    part(d,s,&p,0,Z(-20),Z(62),Z(48),skin);
+    for(int side=-1;side<=1;side+=2){
+        part(d,s,&p,Z(lx+side*26),Z(ly-26),Z(18),Z(scared?20:15),scared?0xffffff:0xfff27a);
+        part(d,s,&p,Z(lx*3/2+side*24),Z(ly*3/2-24),Z(8),Z(9),0x140c10);
+        if(!scared)part(d,s,&p,Z(lx+side*20),Z(ly+10),Z(6),Z(11),0xffffff);
+    }
+    part(d,s,&p,Z(lx),Z(ly+4),Z(scared?14:28),Z(scared?12:7),0x2a0f14);
+    #undef Z
 }
-static void truffle(u32*d,unsigned s,int cx,int cy){
-    bur_disc(d,s,cx,cy+4,92,0x2e1d16,255);
-    bur_disc(d,s,cx-34,cy-16,54,0x5a3a2a,255);
-    bur_disc(d,s,cx+36,cy-24,48,0x4d3024,255);
-    bur_disc(d,s,cx+8,cy+34,52,0x54362a,255);
-    bur_disc(d,s,cx-44,cy-34,16,0xb98d66,255);
-    bur_disc(d,s,cx+30,cy-42,12,0xb98d66,255);
+/* A masu, the square wooden cup, heaped with roasted beans. */
+static void bean_box(u32*d,unsigned s,int cx,int cy,int pulse){
+    oni_disc(d,s,cx,cy,150+pulse*4,0xffd27a,34);
+    oni_disc(d,s,cx,cy,112+pulse*3,0xffd27a,44);
+    for(int i=-1;i<=1;i++)oni_disc(d,s,cx+i*34,cy-26-(i?0:16),28,i?0xf3dfa6:0xffefc4,255);
+    int x=cx/16,y=cy/16;
+    fill(d,s,x-6,y-1,12,7,0xc98d4e);
+    fill(d,s,x-6,y-1,12,2,0xeebb7c);
+    border(d,s,x-6,y-1,12,7,0x7a4a22);
 }
-static void plug(u32*d,unsigned s,int cx,int cy,int maze,unsigned ms){
-    u32 earth=garden[maze].earth,rim=garden[maze].rim;
-    int k=ms>1500?16:6+(int)(ms*10/1500); /* it crumbles away */
-    if(ms>BUR_PLUG_MS-120)k=11;
-    static const int clod[6][3]={{-58,-40,52},{46,-54,50},{62,34,52},{-44,50,54},{4,0,70},{6,-70,34}};
-    for(int i=0;i<6;i++)bur_disc(d,s,cx+clod[i][0]*k/16,cy+clod[i][1]*k/16,clod[i][2]*k/16,i&1?mix(earth,rim,9):mix(earth,rim,4),255);
-    bur_disc(d,s,cx-20*k/16,cy-24*k/16,22*k/16,mix(rim,0xffffff,4),255);
+/* Dango: three sweet dumplings on a stick. */
+static void dango(u32*d,unsigned s,int cx,int cy){
+    blob(d,s,cx+30,cy+30,96,9,46341,46341,0xc99a5b,255);
+    oni_disc(d,s,cx-52,cy-52,42,0xff9fb8,255);
+    oni_disc(d,s,cx,cy,42,0xfff6e4,255);
+    oni_disc(d,s,cx+50,cy+50,42,0x8fc46a,255);
 }
-static void burrow_render(u32*d,unsigned s,const ArcadeApp*a){
-    static const u32 shells[BUR_BEETLES]={0x2f9e62,0x8a4fd0,0xc9702c,0x3f7fb8};
-    const Q2Burrow*g=&a->burrow;
-    int bar_h=arcade_bar_h(T),title=g->phase==BUR_TITLE,mx,my;
-    if(bur_soil_of!=g->maze)bur_dig(g->maze);
-    bur_sow(g);
+/* A paper ward: no oni passes it while the ink holds. */
+static void ward(u32*d,unsigned s,int cx,int cy,unsigned ms){
+    int x=cx/16,y=cy/16,faint=ms<1500&&(ms/150)%2;
+    oni_disc(d,s,cx,cy,136,0xfff3d0,faint?16:40);
+    fill(d,s,x-4,y-7,9,14,faint?0xa39a88:0xfff8e6);
+    fill(d,s,x-4,y-7,9,2,0xd23c2a);
+    fill(d,s,x,y-4,1,9,0x2b2024);
+    fill(d,s,x-2,y-3,5,1,0x2b2024);
+    fill(d,s,x-2,y,5,1,0x2b2024);
+    fill(d,s,x-1,y+3,3,2,0xd23c2a);
+}
+/* The gate an oni comes in by; its beam takes the oni's colour as it arrives. */
+static void oni_gate(u32*d,unsigned s,int cx,int cy,u32 beam){
+    int x=cx/16,y=cy/16;
+    oni_disc(d,s,cx,cy+8,84,0x050308,255);
+    fill(d,s,x-5,y-3,2,9,0xa83a2a);fill(d,s,x+4,y-3,2,9,0xa83a2a);
+    fill(d,s,x-7,y-6,15,2,beam);
+    fill(d,s,x-5,y-2,11,1,0xa83a2a);
+}
+static void oni_render(u32*d,unsigned s,const ArcadeApp*a){
+    static const u32 skins[ONI_FOES]={0xd9402f,0x3f78d8,0x3fa05a,0x9a62c8};
+    const Q2Oni*g=&a->oni;
+    int bar_h=arcade_bar_h(T),title=g->phase==ONI_TITLE,mx,my;
+    if(oni_soil_of!=g->maze)oni_lay(g->maze);
+    oni_sow(g);
     for(int x=0;x<SCREEN_W;x++){
-        const u32*from=bur_sown+x*SCREEN_H;
+        const u32*from=oni_sown+x*SCREEN_H;
         u32*to=d+x*s;
         if(dimmed)for(int y=0;y<SCREEN_H;y++)to[y]=0xff000000u|shaded(from[y]);
         else for(int y=0;y<SCREEN_H;y++)to[y]=from[y];
     }
-    int flash=g->phase==BUR_CLEARED&&(g->phase_ms/200)%2;
     int pulse=(int)(g->clock_ms/60%16);
     pulse=pulse<8?pulse:16-pulse;
-    bur_pos(&g->mole,&mx,&my);
-    int sx=BUR_X*16+mx/16,sy=BUR_Y*16+my/16;
-    if(g->glow_ms&&!(g->glow_ms<1600&&(g->glow_ms/160)%2)) /* lamp light round the mole */
-        for(int i=0;i<3;i++)bur_disc(d,s,sx,sy,(44-i*11)*16+pulse*6,0xffdf80,20);
-    for(int r=0;r<BUR_ROWS;r++)for(int c=0;c<BUR_COLS;c++){
-        int cx=(BUR_X+c*BUR_CELL)*16+BUR_CELL*8,cy=(BUR_Y+r*BUR_CELL)*16+BUR_CELL*8;
-        if(g->food[r][c]==BUR_GLOWCAP)glowcap(d,s,cx,cy,pulse);
+    oni_pos(&g->hero,&mx,&my);
+    int sx=ONI_X*16+mx/16,sy=ONI_Y*16+my/16;
+    if(g->box_ms&&!(g->box_ms<1600&&(g->box_ms/160)%2)) /* luck shines round the daruma */
+        for(int i=0;i<3;i++)oni_disc(d,s,sx,sy,(44-i*11)*16+pulse*6,0xffdf80,20);
+    for(int r=0;r<ONI_ROWS;r++)for(int c=0;c<ONI_COLS;c++)if(g->food[r][c]==ONI_BOX)
+        bean_box(d,s,(ONI_X+c*ONI_CELL)*16+ONI_CELL*8,(ONI_Y+r*ONI_CELL)*16+ONI_CELL*8,pulse);
+    for(int i=0;i<oni_foes(g);i++){
+        const OniFoe*b=&g->foes[i];
+        int cx=(ONI_X+b->gate_c*ONI_CELL)*16+ONI_CELL*8,cy=(ONI_Y+b->gate_r*ONI_CELL)*16+ONI_CELL*8;
+        oni_gate(d,s,cx,cy,b->state==FOE_HIDDEN?skins[i]:0xc8493a);
+        if(b->state==FOE_HIDDEN&&b->wait_ms<900&&!title)oni_foe(d,s,cx,cy,ONI_DOWN,16-(int)(b->wait_ms*10/900),0,skins[i],0);
     }
-    for(int i=0;i<bur_beetles(g);i++){ /* the holes they come from, lit up just before */
-        const BurBeetle*b=&g->beetles[i];
-        int cx=(BUR_X+b->hole_c*BUR_CELL)*16+BUR_CELL*8,cy=(BUR_Y+b->hole_r*BUR_CELL)*16+BUR_CELL*8;
-        bur_disc(d,s,cx,cy,100,mix(shells[i],0,b->state==BEETLE_HIDDEN?6:10),255);
-        bur_disc(d,s,cx,cy,78,0x050302,255);
-        if(b->state==BEETLE_HIDDEN&&b->wait_ms<900&&!title)beetle(d,s,cx,cy,BUR_UP,16-(int)(b->wait_ms*10/900),0,shells[i],0);
+    if(g->treat_ms&&!(g->treat_ms<2000&&(g->treat_ms/200)%2))
+        dango(d,s,(ONI_X+g->start_c*ONI_CELL)*16+ONI_CELL*8,(ONI_Y+g->start_r*ONI_CELL)*16+ONI_CELL*8);
+    for(int i=0;i<ONI_WARDS;i++)if(g->wards[i].ms)
+        ward(d,s,(ONI_X+g->wards[i].c*ONI_CELL)*16+ONI_CELL*8,(ONI_Y+g->wards[i].r*ONI_CELL)*16+ONI_CELL*8,g->wards[i].ms);
+    enum{ROUND=ONI_COLS*ONI_CELL*16};
+    if(g->phase!=ONI_CLEARED)for(int i=0;i<oni_foes(g);i++){
+        const OniFoe*b=&g->foes[i];
+        if(b->state!=FOE_OUT||(g->phase==ONI_CAUGHT&&g->phase_ms<900))continue;
+        int bx,by,pale=b->scared&&!(g->box_ms<1600&&(g->box_ms/160)%2);
+        oni_pos(&b->at,&bx,&by);
+        bx=ONI_X*16+bx/16;by=ONI_Y*16+by/16;
+        int legs=(int)(g->clock_ms/(b->scared?35:55)%8);
+        for(int k=-1;k<=1;k++)if(!k||(k<0?bx>(SCREEN_W-ONI_X)*16:bx<ONI_X*16))
+            oni_foe(d,s,bx+k*ROUND,by,b->at.dir,16,legs,pale?mix(skins[i],0xf2eee4,11):skins[i],pale);
     }
-    if(g->truffle_ms&&!(g->truffle_ms<2000&&(g->truffle_ms/200)%2))
-        truffle(d,s,(BUR_X+g->start_c*BUR_CELL)*16+BUR_CELL*8,(BUR_Y+g->start_r*BUR_CELL)*16+BUR_CELL*8);
-    for(int i=0;i<BUR_PLUGS;i++)if(g->plugs[i].ms)
-        plug(d,s,(BUR_X+g->plugs[i].c*BUR_CELL)*16+BUR_CELL*8,(BUR_Y+g->plugs[i].r*BUR_CELL)*16+BUR_CELL*8,g->maze,g->plugs[i].ms);
-    enum{ROUND=BUR_COLS*BUR_CELL*16};
-    if(g->phase!=BUR_CLEARED)for(int i=0;i<bur_beetles(g);i++){
-        const BurBeetle*b=&g->beetles[i];
-        if(b->state!=BEETLE_OUT||(g->phase==BUR_CAUGHT&&g->phase_ms<900))continue;
-        int bx,by,pale=b->scared&&!(g->glow_ms<1600&&(g->glow_ms/160)%2);
-        bur_pos(&b->at,&bx,&by);
-        bx=BUR_X*16+bx/16;by=BUR_Y*16+by/16;
-        int legs=(int)(g->clock_ms/(b->scared?50:35)%8);
-        for(int k=-1;k<=1;k++)if(!k||(k<0?bx>(SCREEN_W-BUR_X)*16:bx<BUR_X*16))
-            beetle(d,s,bx+k*ROUND,by,b->at.dir,16,legs,pale?0xe6dcc2:shells[i],pale);
+    int tilt=0,size=16;
+    if(g->moving&&g->phase==ONI_RUN){
+        int rock=(int)(g->clock_ms/12%40);
+        tilt=((rock<20?rock:40-rock)-10)*5;
     }
-    int angle=g->mole.dir*256+768,size=16;
-    if(g->phase==BUR_CAUGHT){ /* it spins down into the ground */
+    if(g->phase==ONI_CAUGHT){
         int gone=1400-(int)g->phase_ms;
-        if(gone>400){angle+=(gone-400)*2;size=16-(gone-400)*16/900;}
+        if(gone>400){tilt=(gone-400)*3;size=16-(gone-400)*16/900;}
     }
-    if(size>2&&!g->ended)for(int k=-1;k<=1;k++)if(!k||(k<0?sx>(SCREEN_W-BUR_X)*16:sx<BUR_X*16))
-        mole(d,s,sx+k*ROUND,sy,angle&1023,size,g->moving&&g->phase==BUR_RUN?(int)(g->clock_ms/20%16):4,g->glow_ms>0);
-    if(g->wish!=g->mole.dir&&(g->phase==BUR_RUN||g->phase==BUR_READY)){ /* the turn it will take */
-        int wx=sx+bur_step_c(g->wish)*200,wy=sy+bur_step_r(g->wish)*200;
-        int ux=bur_step_c(g->wish)*40,uy=bur_step_r(g->wish)*40;
+    if(size>2&&!g->ended)for(int k=-1;k<=1;k++)if(!k||(k<0?sx>(SCREEN_W-ONI_X)*16:sx<ONI_X*16))
+        daruma(d,s,sx+k*ROUND,sy,tilt&1023,g->hero.dir,size,g->phase==ONI_CLEARED);
+    if(g->wish!=g->hero.dir&&(g->phase==ONI_RUN||g->phase==ONI_READY)){ /* the turn it will take */
+        int wx=sx+oni_step_c(g->wish)*200,wy=sy+oni_step_r(g->wish)*200;
+        int ux=oni_step_c(g->wish)*40,uy=oni_step_r(g->wish)*40;
         ast_clip_top=bar_h;
         for(int o=-8;o<=8;o+=8){
             int ox=uy?0:o,oy=uy?o:0;
-            ast_wu(d,s,wx-uy+ox-8,wy-ux+oy-8,wx+ux+ox-8,wy+uy+oy-8,0xffe16a,255);
-            ast_wu(d,s,wx+uy+ox-8,wy+ux+oy-8,wx+ux+ox-8,wy+uy+oy-8,0xffe16a,255);
+            ast_wu(d,s,wx-uy+ox-8,wy-ux+oy-8,wx+ux+ox-8,wy+uy+oy-8,0xffffff,255);
+            ast_wu(d,s,wx+uy+ox-8,wy+ux+oy-8,wx+ux+ox-8,wy+uy+oy-8,0xffffff,255);
         }
         ast_clip_top=0;
     }
-    if(g->pop_ms&&g->phase!=BUR_CAUGHT){
-        int px=BUR_X+g->pop_x,py=BUR_Y+g->pop_y-18-(int)(800-g->pop_ms)/80;
+    if(g->pop_ms&&g->phase!=ONI_CAUGHT){
+        int px=ONI_X+g->pop_x,py=ONI_Y+g->pop_y-18-(int)(800-g->pop_ms)/80;
         px=px<40?40:px>SCREEN_W-40?SCREEN_W-40:px;
         text(d,s,px+1,py+1,16,digits(g->pop),0,CAPTION,MID);
         text(d,s,px,py,16,digits(g->pop),0xffe16a,CAPTION,MID);
     }
-    bar(d,s,"Burrow");
+    bar(d,s,"Oni Out");
     if(title){
-        round_box(d,s,48,74,279,204,10,garden[g->maze].rim);
-        round_box(d,s,50,76,275,200,8,0x1a100a);
-        mole(d,s,112*16,102*16,0,30,4,1);
-        beetle(d,s,262*16,102*16,BUR_LEFT,28,2,shells[0],0);
-        text(d,s,187,85,34,"BURROW",0xffffff,BAR,MID);
-        text(d,s,187,126,20,"Wheel or swipe: turn",0xe8d9bd,CAPTION,MID);
-        text(d,s,187,146,20,"Centre: plug the tunnel behind",0xe8d9bd,CAPTION,MID);
-        text(d,s,187,170,20,"Glowcaps make beetles run",0xbfae90,CAPTION,MID);
-        if(a->best_burrow){
-            int w=face_width(face_of(CAPTION),"Best",0)+5+face_width(face_of(CAPTION),digits(a->best_burrow),0);
-            count(d,s,187-w/2,200,"Best",a->best_burrow,0xbfae90,0xffffff,LEFT);
+        round_box(d,s,48,74,279,204,10,0xd23c2a);
+        round_box(d,s,50,76,275,200,8,0x17111a);
+        daruma(d,s,102*16,103*16,0,ONI_RIGHT,34,0);
+        oni_foe(d,s,274*16,105*16,ONI_LEFT,32,2,skins[0],0);
+        text(d,s,187,85,34,"ONI OUT",0xffffff,BAR,MID);
+        text(d,s,187,130,20,"Wheel or swipe: turn",0xf0e4d4,CAPTION,MID);
+        text(d,s,187,150,20,"Centre: paper ward behind you",0xf0e4d4,CAPTION,MID);
+        text(d,s,187,174,20,"Eat every bean. Boxes scare the oni.",0xbcaaa4,CAPTION,MID);
+        if(a->best_oni){
+            int w=face_width(face_of(CAPTION),"Best",0)+5+face_width(face_of(CAPTION),digits(a->best_oni),0);
+            count(d,s,187-w/2,204,"Best",a->best_oni,0xbcaaa4,0xffffff,LEFT);
         }
-        text(d,s,187,238,22,"Centre to start",0xffe16a,ROW,MID);
+        text(d,s,187,240,22,"Centre to start",0xffe16a,ROW,MID);
         return;
     }
-    /* score, plugs ready, lives: inside the rounded glass */
-    int mid=bar_h+(BUR_Y-3-bar_h)/2;
+    /* score, wards ready, lives: inside the rounded glass */
+    int mid=bar_h+(ONI_Y-3-bar_h)/2;
     text(d,s,44,mid-10,20,digits(g->score),0xffffff,ROW,LEFT);
-    for(int i=0;i<BUR_MAX_CHARGES;i++){
-        int cx=(172+i*15)*16;
-        bur_disc(d,s,cx,mid*16,84,0x000000,110);
-        if((unsigned)i<g->charges){bur_disc(d,s,cx,mid*16,68,garden[g->maze].rim,255);bur_disc(d,s,cx-20,mid*16-22,20,0xf0d2ac,255);}
+    for(int i=0;i<ONI_MAX_CHARGES;i++){
+        int x=168+i*15,on=(unsigned)i<g->charges;
+        fill(d,s,x,mid-6,8,12,on?0xfff8e6:0x14101a);
+        if(on){fill(d,s,x,mid-6,8,2,0xd23c2a);fill(d,s,x+3,mid-3,2,7,0x2b2024);}
     }
-    for(unsigned i=0;i+1<g->lives;i++)mole(d,s,(324-(int)i*19)*16,mid*16,768,13,4,0);
-    if(g->phase==BUR_READY||flash){
-        const char*say=flash?"Garden cleared!":g->level==1?"Ready?":0;
-        char w[16]="Garden ";
-        if(!say){int k=7;const char*v=digits(g->level);while(*v&&k<14)w[k++]=*v++;w[k]=0;say=w;}
+    for(unsigned i=0;i+1<g->lives;i++)daruma(d,s,(324-(int)i*18)*16,mid*16,0,ONI_DOWN,12,0);
+    if(g->phase==ONI_READY||g->phase==ONI_CLEARED){
+        const char*say=g->phase==ONI_CLEARED?"Oni out, luck in!":g->level==1?"Ready?":0;
+        char w[16]="Night ";
+        if(!say){int k=6;const char*v=digits(g->level);while(*v&&k<14)w[k++]=*v++;w[k]=0;say=w;}
         int wide=face_width(face_of(ROW),say,0)+32;
-        round_box(d,s,187-wide/2,143,wide,30,8,0x1a100a);
+        round_box(d,s,187-wide/2,143,wide,30,8,0x17111a);
         text(d,s,187,143,30,say,0xffe16a,ROW,MID);
     }
 }
@@ -1208,7 +1235,7 @@ void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
     else if(a->game==ARCADE_POOL)pool_render(d,s,a);
     else if(a->game==ARCADE_ORBIT)orbit_render(d,s,a);
     else if(a->game==ARCADE_TEMPEST)tempest_render(d,s,a);
-    else if(a->game==ARCADE_BURROW)burrow_render(d,s,a);
+    else if(a->game==ARCADE_ONI)oni_render(d,s,a);
     else minesweeper(d,s,a);
     dimmed=0;
     if(a->view==VIEW_PAUSE) {
@@ -1221,7 +1248,7 @@ void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
         if(a->game==ARCADE_POOL)heading=a->pool.winner==0?"You Win":"CPU Wins";
         if(a->game==ARCADE_MINES)heading=!a->mini.won?"Mine Hit":a->mines_record?"New Best Time":"Board Cleared";
         if(a->game==ARCADE_ASTEROIDS&&a->asteroids.score&&a->asteroids.score>=a->best_asteroids)heading="New High Score";
-        if(a->game==ARCADE_BURROW&&a->burrow.score&&a->burrow.score>=a->best_burrow)heading="New High Score";
+        if(a->game==ARCADE_ONI&&a->oni.score&&a->oni.score>=a->best_oni)heading="New High Score";
         popup(d,s,a,heading,names);
     } else if(a->solitaire_confirm) {
         static const char *const names[]={"Cancel","New Game"};

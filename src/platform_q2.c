@@ -50,13 +50,13 @@ struct mahjong_save { u32 version; struct mj_game board; };
 #define SOL_FIRMWARE "/mnt/data/ringnav-solitaire"
 #define SAVE_MAGIC 0x51324143u
 static ArcadeApp app;
-static u32 crush_saved_best,tempest_saved_best,asteroids_saved_best,burrow_saved_best;
+static u32 crush_saved_best,tempest_saved_best,asteroids_saved_best,oni_saved_best;
 #define TEMPEST_BEST q2_app_path("tempest.best")
 #define TEMPEST_BEST_NEW q2_app_path("tempest.best.new")
 #define ASTEROIDS_BEST q2_app_path("asteroids.best")
 #define ASTEROIDS_BEST_NEW q2_app_path("asteroids.best.new")
-#define BURROW_BEST q2_app_path("burrow.best")
-#define BURROW_BEST_NEW q2_app_path("burrow.best.new")
+#define ONI_BEST q2_app_path("oni-out.best")
+#define ONI_BEST_NEW q2_app_path("oni-out.best.new")
 
 void *memset(void *dest,int value,__SIZE_TYPE__ length) {
     unsigned char *p=dest;
@@ -164,9 +164,9 @@ static void save_games(void) {
     if(app.best_asteroids>asteroids_saved_best &&
        write_save(ASTEROIDS_BEST,ASTEROIDS_BEST_NEW,&app.best_asteroids,sizeof app.best_asteroids))
         asteroids_saved_best=app.best_asteroids;
-    if(app.best_burrow>burrow_saved_best &&
-       write_save(BURROW_BEST,BURROW_BEST_NEW,&app.best_burrow,sizeof app.best_burrow))
-        burrow_saved_best=app.best_burrow;
+    if(app.best_oni>oni_saved_best &&
+       write_save(ONI_BEST,ONI_BEST_NEW,&app.best_oni,sizeof app.best_oni))
+        oni_saved_best=app.best_oni;
     if(app.dirty)save();
     if(app.crush.game.best>crush_saved_best &&
        write_save(CRUSH_BEST,CRUSH_BEST_NEW,&app.crush.game.best,sizeof app.crush.game.best))
@@ -368,10 +368,10 @@ int q2_main(int argc,char **argv) {
         if(read_file(ASTEROIDS_BEST,(char *)&best,sizeof best)==sizeof best && best<=99999999u)
             app.best_asteroids=asteroids_saved_best=best;
     }
-    if(game==ARCADE_BURROW || game==ARCADE_MENU){
+    if(game==ARCADE_ONI || game==ARCADE_MENU){
         u32 best=0;
-        if(read_file(BURROW_BEST,(char *)&best,sizeof best)==sizeof best && best<=99999999u)
-            app.best_burrow=burrow_saved_best=best;
+        if(read_file(ONI_BEST,(char *)&best,sizeof best)==sizeof best && best<=99999999u)
+            app.best_oni=oni_saved_best=best;
     }
     if((game==ARCADE_MAHJONG || game==ARCADE_MENU) &&
        !load_mahjong(MAHJONG_FILE) && load_mahjong(MAHJONG_LEGACY))

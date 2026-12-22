@@ -7,7 +7,7 @@ int main(void){
     char out[2048];int music=0;
     size_t n=arcade_menu_reply("Q2SPOT/1\n42\tmenu\t\t\n",out,sizeof out,&music,0);
     assert(n==strlen(out)&&n>0);
-    const char *expected[]={"sudoku","bricks","solitaire","snake","pong","tetris","breakout","asteroids","minesweeper","pool","orbit","diamond-says","diamond-crush","tempest","mahjong","burrow"};
+    const char *expected[]={"sudoku","bricks","solitaire","snake","pong","tetris","breakout","asteroids","minesweeper","pool","orbit","diamond-says","diamond-crush","tempest","mahjong","oni-out"};
     const char *pos=out;
     for(int i=0;i<16;i++){
         const char *row=strstr(pos,expected[i]);assert(row&&row>pos);
@@ -37,7 +37,7 @@ int main(void){
         app.option=2;assert(app_input(&app,"k u 218")&&app.quit);
     }
     assert(!strstr(pos,"screen\t"));
-    assert(!strcmp(pos,"\tBurrow\t\t\t\nswitch\tmusic\tMusic in Games\toff\t\t\n"));
+    assert(!strcmp(pos,"\tOni Out\t\t\t\nswitch\tmusic\tMusic in Games\toff\t\t\n"));
     assert(arcade_menu_reply("Q2SPOT/1\n7\tmusic\n",out,sizeof out,&music,0)&&music==1);
     assert(!strcmp(out,"Q2SPOT/1\n7\tok\t\t\n"));
     assert(arcade_menu_reply("Q2SPOT/1\n8\tmenu\n",out,sizeof out,&music,0)&&strstr(out,"Music in Games\ton\t"));

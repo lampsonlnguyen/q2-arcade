@@ -12,7 +12,7 @@
 #include "orbit_core.h"
 #include "tempest_core.h"
 #include "asteroids_core.h"
-#include "burrow_core.h"
+#include "oni_core.h"
 #include "diamond/diamond.h"
 #include "../games/diamond-crush/src/app.h"
 #include "../games/mahjong/src/screen.h"
@@ -20,7 +20,7 @@ enum { SCREEN_W = 375, SCREEN_H = 320 };
 /* Q2 Pod's pop-up: a title, then rows of POP_ROW */
 enum { POP_W = 281, POP_X = (SCREEN_W - POP_W) / 2, POP_ROW = 32 };
 enum { ARCADE_MENU, ARCADE_SUDOKU, ARCADE_BRICKS, ARCADE_SOLITAIRE, ARCADE_SNAKE, ARCADE_PONG, ARCADE_BLOCKS, ARCADE_BREAKOUT,
-       ARCADE_ASTEROIDS, ARCADE_MINES, ARCADE_POOL, ARCADE_ORBIT, ARCADE_DIAMOND, ARCADE_CRUSH, ARCADE_TEMPEST, ARCADE_MAHJONG, ARCADE_BURROW, ARCADE_GAME_COUNT };
+       ARCADE_ASTEROIDS, ARCADE_MINES, ARCADE_POOL, ARCADE_ORBIT, ARCADE_DIAMOND, ARCADE_CRUSH, ARCADE_TEMPEST, ARCADE_MAHJONG, ARCADE_ONI, ARCADE_GAME_COUNT };
 enum { VIEW_SELECT, VIEW_PLAY, VIEW_PAUSE, VIEW_OVER };
 typedef uint32_t u32;
 typedef struct {
@@ -38,8 +38,8 @@ typedef struct {
     unsigned best_tempest;
     Q2Asteroids asteroids;
     unsigned best_asteroids;
-    Q2Burrow burrow;
-    unsigned best_burrow;
+    Q2Oni oni;
+    unsigned best_oni;
     struct diamond diamond;
     CrushApp crush;
     struct mj_app mahjong;
@@ -66,8 +66,8 @@ MinesLayout app_mines_layout(const ArcadeApp *app);
 /* Asteroids: the field's top edge on screen, and the Warp button in its
  * bottom-right corner for touch. */
 enum { AST_TOP = 30, AST_WARP_X = 268, AST_WARP_Y = 266, AST_WARP_W = 56, AST_WARP_H = 28 };
-/* Burrow: the garden's top-left corner on screen. */
-enum { BUR_X = (SCREEN_W - BUR_COLS * BUR_CELL) / 2, BUR_Y = 53 };
+/* Oni Out: the garden's top-left corner on screen. */
+enum { ONI_X = (SCREEN_W - ONI_COLS * ONI_CELL) / 2, ONI_Y = 53 };
 int app_launch(ArcadeApp *app,int game);
 int app_menu_visible(const ArcadeApp *app);
 int app_menu_first(const ArcadeApp *app);

@@ -47,7 +47,7 @@ COVERS = {
  "diamond-crush": ("#45204a","#f2b0ff","DIAMOND|BONDED"),
  "tempest": ("#162745","#73f4ea","TEMPEST"),
  "mahjong": ("#103b35","#f2d489","MAHJONG"),
- "burrow": ("#4a2d1b","#f3c98a","BURROW"),
+ "oni-out": ("#2a1a30","#ffcf5e","ONI OUT"),
  "music": ("#2a1b45","#ff9ad5","MUSIC IN|GAMES"),
 }
 FONT="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -155,34 +155,29 @@ def draw_cover(uri):
         d.line([p(-15,-7),p(-33,0),p(-15,7)],fill="#ffb347",width=4)
         for k in (1,2,3):
             q=p(26+k*22,0);d.ellipse((q[0]-3,q[1]-3,q[0]+3,q[1]+3),fill="#ffffff")
-    elif uri=="burrow":
-        # a mole in its tunnel, a seed ahead and a beetle round the corner
-        path=[(24,206),(186,206),(186,112),(360,112)]
-        side=[(186,206),(360,206)]
-        for w,c in ((86,"#a8744a"),(76,"#1d110b")):
-            for line in (path,side):d.line(line,fill=c,width=w,joint="curve")
-            d.ellipse((186-w/2,206-w/2,186+w/2,206+w/2),fill=c)
-        for x,y in ((186,160),(212,112),(262,206),(300,206)):
-            d.ellipse((x-6,y-6,x+6,y+6),fill="#f3dfa6")
-        for y0 in (-1,1):
-            d.ellipse((96+30-12,206+y0*30-9,96+30+18,206+y0*30+9),fill="#f0a58c")
-            d.ellipse((50,206+y0*24-7,74,206+y0*24+7),fill="#d98a74")
-        d.ellipse((46,176,142,236),fill="#4c4a5e")
-        d.ellipse((56,186,112,226),fill="#67647d")
-        d.ellipse((112,187,156,225),fill="#5a576e")
-        d.ellipse((146,196,166,216),fill="#ff9db0")
-        for y0 in (-1,1):d.ellipse((132,206+y0*10-4,140,206+y0*10+4),fill="#0b0a10")
-        d.ellipse((110,197,128,215),fill="#fff3b0")
-        for i in (-1,0,1):
-            for y0 in (-1,1):d.line([(304+i*14,112+y0*12),(304+i*22,112+y0*32)],fill="#8d7b66",width=4)
-        d.ellipse((256,98,284,126),fill="#2a2422")
-        d.ellipse((272,88,338,136),fill="#1f6b42")
-        d.pieslice((272,88,338,134),180,360,fill="#2f9e62")
-        d.pieslice((272,90,338,136),0,180,fill="#2f9e62")
-        d.line((276,112,338,112),fill="#14452b",width=4)
-        for y0 in (-1,1):
-            d.line([(262,112+y0*8),(244,112+y0*5)],fill="#d8c7a8",width=5)
-            d.ellipse((262,112+y0*7-3,268,112+y0*7+3),fill="#ffffff")
+    elif uri=="oni-out":
+        # a golden daruma facing down a red oni, beans between them
+        def e(x,y,rx,ry,c):d.ellipse((x-rx,y-ry,x+rx,y+ry),fill=c)
+        for x,y in ((190,120),(208,158),(184,196),(206,236)):e(x,y,9,7,"#f3dfa6")
+        e(112,186,70,68,"#b8780f");e(112,181,68,65,"#f4bd2c");e(86,142,16,8,"#ffe58c")
+        for sx in (-1,1):e(112+sx*40,219,14,7,"#d23c2a")
+        e(112,228,13,10,"#d23c2a")
+        e(118,174,50,33,"#fff0d6")
+        for sx in (-1,1):
+            e(118+sx*23,151,20,7,"#241a18");e(118+sx*21,173,14,14,"#ffffff")
+            e(124+sx*21,174,8,9,"#241a18");e(118+sx*16,196,16,5,"#241a18")
+        d.line((330,250,334,150),fill="#5b6474",width=17)
+        for y in range(158,215,14):e(332,y,4,4,"#d5dbe6")
+        for sx in (-1,1):
+            e(276+sx*20,262,17,9,"#8c2a20")
+            d.polygon([(276+sx*18,112),(276+sx*36,112),(276+sx*32,76)],fill="#ffefc2")
+        e(276,228,36,28,"#d9402f");e(276,242,35,15,"#f2c230")
+        for k in (-20,0,20):e(276+k,242,4,12,"#2a1c14")
+        for sx in (-1,1):e(276+sx*44,220,13,16,"#d9402f");e(276+sx*44,158,14,20,"#1b1418")
+        e(276,136,52,30,"#1b1418");e(276,164,44,36,"#d9402f")
+        for sx in (-1,1):e(270+sx*18,158,12,10,"#fff27a");e(265+sx*17,159,5,6,"#140c10")
+        e(270,182,20,6,"#2a0f14")
+        for sx in (-1,1):d.polygon([(266+sx*12,180),(274+sx*12,180),(270+sx*12,192)],fill="#ffffff")
     elif uri=="music":
         # two beamed quavers over sound waves
         for r,c in ((40,"#7a5aa8"),(66,"#5f4589"),(92,"#4a366c")):

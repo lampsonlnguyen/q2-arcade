@@ -377,105 +377,105 @@ static void test_tempest(void) {
         assert(g.lane>=0&&g.lane<TEMPEST_LANES&&g.lives<=3);
     }
 }
-static void test_burrow_mazes(void) {
-    for(int m=0;m<BUR_MAZES;m++){
-        Q2Burrow g;bur_init(&g,1,0);
-        g.level=(unsigned)(m?m:BUR_MAZES);g.phase=BUR_CLEARED;g.phase_ms=10;
-        bur_step(&g,10);
-        assert(g.maze==m&&g.phase==BUR_READY&&g.seeds_left>150);
-        int queue[BUR_ROWS*BUR_COLS],seen[BUR_ROWS*BUR_COLS]={0},head=0,tail=0,open=0,caps=0,holes=0;
-        queue[tail++]=g.start_r*BUR_COLS+g.start_c;seen[queue[0]]=1;
+static void test_oni_mazes(void) {
+    for(int m=0;m<ONI_MAZES;m++){
+        Q2Oni g;oni_init(&g,1,0);
+        g.level=(unsigned)(m?m:ONI_MAZES);g.phase=ONI_CLEARED;g.phase_ms=10;
+        oni_step(&g,10);
+        assert(g.maze==m&&g.phase==ONI_READY&&g.beans_left>150);
+        int queue[ONI_ROWS*ONI_COLS],seen[ONI_ROWS*ONI_COLS]={0},head=0,tail=0,open=0,caps=0,gates=0;
+        queue[tail++]=g.start_r*ONI_COLS+g.start_c;seen[queue[0]]=1;
         while(head<tail){
-            int c=queue[head]%BUR_COLS,r=queue[head]/BUR_COLS,ways=0;++head;
+            int c=queue[head]%ONI_COLS,r=queue[head]/ONI_COLS,ways=0;++head;
             for(int d=0;d<4;d++){
-                int nc=(c+bur_step_c(d)+BUR_COLS)%BUR_COLS,nr=r+bur_step_r(d);
-                if(!bur_open(m,nc,nr))continue;
+                int nc=(c+oni_step_c(d)+ONI_COLS)%ONI_COLS,nr=r+oni_step_r(d);
+                if(!oni_open(m,nc,nr))continue;
                 ++ways;
-                if(!seen[nr*BUR_COLS+nc]){seen[nr*BUR_COLS+nc]=1;queue[tail++]=nr*BUR_COLS+nc;}
+                if(!seen[nr*ONI_COLS+nc]){seen[nr*ONI_COLS+nc]=1;queue[tail++]=nr*ONI_COLS+nc;}
             }
             assert(ways>=2); /* no dead ends */
         }
-        for(int r=0;r<BUR_ROWS;r++)for(int c=0;c<BUR_COLS;c++){
-            assert(bur_open(m,c,r)==bur_open(m,BUR_COLS-1-c,r));
-            open+=bur_open(m,c,r);caps+=g.food[r][c]==BUR_GLOWCAP;
-            assert(!g.food[r][c]||bur_open(m,c,r));
+        for(int r=0;r<ONI_ROWS;r++)for(int c=0;c<ONI_COLS;c++){
+            assert(oni_open(m,c,r)==oni_open(m,ONI_COLS-1-c,r));
+            open+=oni_open(m,c,r);caps+=g.food[r][c]==ONI_BOX;
+            assert(!g.food[r][c]||oni_open(m,c,r));
         }
-        for(int i=0;i<BUR_BEETLES;i++)holes+=g.beetles[i].hole_r>0&&bur_open(m,g.beetles[i].hole_c,g.beetles[i].hole_r);
-        assert(tail==open&&caps==4&&holes==4); /* all of it can be reached */
+        for(int i=0;i<ONI_FOES;i++)gates+=g.foes[i].gate_r>0&&oni_open(m,g.foes[i].gate_c,g.foes[i].gate_r);
+        assert(tail==open&&caps==4&&gates==4); /* all of it can be reached */
     }
 }
-static void test_burrow(void) {
+static void test_oni(void) {
     ArcadeApp a;app_init(&a,42,0,0);
-    assert(app_launch(&a,ARCADE_BURROW)&&a.burrow.phase==BUR_TITLE&&!app_animated(&a));
-    assert(!app_input(&a,"k d 218")&&app_input(&a,"k u 218")&&a.burrow.phase==BUR_READY&&app_animated(&a));
-    Q2Burrow *g=&a.burrow;
+    assert(app_launch(&a,ARCADE_ONI)&&a.oni.phase==ONI_TITLE&&!app_animated(&a));
+    assert(!app_input(&a,"k d 218")&&app_input(&a,"k u 218")&&a.oni.phase==ONI_READY&&app_animated(&a));
+    Q2Oni *g=&a.oni;
     /* The wheel: half a step does nothing, a whole one turns once, and it goes back. */
-    g->mole.dir=g->wish=BUR_RIGHT;
-    assert(!app_input(&a,"w -12")&&app_input(&a,"w -12")&&g->wish==BUR_DOWN);
-    assert(app_input(&a,"w 200")&&g->wish==BUR_RIGHT);
+    g->hero.dir=g->wish=ONI_RIGHT;
+    assert(!app_input(&a,"w -12")&&app_input(&a,"w -12")&&g->wish==ONI_DOWN);
+    assert(app_input(&a,"w 200")&&g->wish==ONI_RIGHT);
     assert(!app_input(&a,"w 12"));
-    for(int i=0;i<30;i++)bur_step(g,10);
+    for(int i=0;i<30;i++)oni_step(g,10);
     assert(!app_input(&a,"w 12")); /* old travel is forgotten */
     /* The buttons act on the press, a swipe on the move, a tap on the release. */
-    assert(app_input(&a,"k d 223")&&g->wish==BUR_DOWN&&!app_input(&a,"k u 223"));
-    assert(app_input(&a,"k d 222")&&g->wish==BUR_RIGHT&&!app_input(&a,"k u 222"));
+    assert(app_input(&a,"k d 223")&&g->wish==ONI_DOWN&&!app_input(&a,"k u 223"));
+    assert(app_input(&a,"k d 222")&&g->wish==ONI_RIGHT&&!app_input(&a,"k u 222"));
     assert(!app_input(&a,"t d 100 100")&&!app_input(&a,"t m 108 100"));
-    assert(app_input(&a,"t m 100 80")&&g->wish==BUR_UP&&app_input(&a,"t m 70 82")&&g->wish==BUR_LEFT);
-    assert(!app_input(&a,"t u 70 82")&&g->wish==BUR_LEFT);
-    assert(!app_input(&a,"t d 340 230")&&app_input(&a,"t u 340 230")&&g->wish==BUR_RIGHT);
-    /* Seeds, and the best only written between runs. */
-    while(g->phase==BUR_READY)app_tick(&a,20);
-    for(int i=0;i<100;i++){bur_steer(g,BUR_UP);app_tick(&a,20);}
-    assert(g->score>=20&&g->score%10==0&&!a.best_burrow);
-    /* A plug holds a beetle back, and the mole digs through it. */
-    bur_init(g,5,0);g->phase=BUR_RUN;
-    g->mole=(BurMover){5,1,BUR_RIGHT,0};g->wish=BUR_RIGHT;g->food[1][5]=BUR_NONE;
-    assert(app_input(&a,"k d 218")&&g->charges==0&&g->plugs[0].ms&&g->plugs[0].c==4&&g->plugs[0].r==1);
+    assert(app_input(&a,"t m 100 80")&&g->wish==ONI_UP&&app_input(&a,"t m 70 82")&&g->wish==ONI_LEFT);
+    assert(!app_input(&a,"t u 70 82")&&g->wish==ONI_LEFT);
+    assert(!app_input(&a,"t d 340 230")&&app_input(&a,"t u 340 230")&&g->wish==ONI_RIGHT);
+    /* Beans, and the best only written between runs. */
+    while(g->phase==ONI_READY)app_tick(&a,20);
+    for(int i=0;i<100;i++){oni_steer(g,ONI_UP);app_tick(&a,20);}
+    assert(g->score>=20&&g->score%10==0&&!a.best_oni);
+    /* A ward holds an oni back, and the daruma tears through it. */
+    oni_init(g,5,0);g->phase=ONI_RUN;
+    g->hero=(OniMover){5,1,ONI_RIGHT,0};g->wish=ONI_RIGHT;g->food[1][5]=ONI_NONE;
+    assert(app_input(&a,"k d 218")&&g->charges==0&&g->wards[0].ms&&g->wards[0].c==4&&g->wards[0].r==1);
     assert(!app_input(&a,"k d 218"));
-    g->beetles[0].state=BEETLE_OUT;g->beetles[0].at=(BurMover){3,1,BUR_RIGHT,0};g->hunting=1;g->mood_ms=9000;
-    bur_step(g,100);
-    assert(g->beetles[0].at.dir==BUR_LEFT);
-    assert(bur_steer(g,BUR_LEFT));
-    for(int i=0;i<40&&g->plugs[0].ms;i++)bur_step(g,10);
-    assert(!g->plugs[0].ms);
-    /* A glowcap: the beetle turns, is worth points, and goes home. */
-    bur_init(g,5,0);g->phase=BUR_RUN;
-    g->mole=(BurMover){1,4,BUR_DOWN,0};g->wish=BUR_DOWN;
-    g->beetles[0].state=BEETLE_OUT;g->beetles[0].at=(BurMover){1,8,BUR_UP,0};
-    for(int i=0;i<25&&!g->glow_ms;i++)bur_step(g,10);
-    assert(g->glow_ms&&g->beetles[0].scared);
-    g->beetles[0].at=g->mole;
+    g->foes[0].state=FOE_OUT;g->foes[0].at=(OniMover){3,1,ONI_RIGHT,0};g->hunting=1;g->mood_ms=9000;
+    oni_step(g,100);
+    assert(g->foes[0].at.dir==ONI_LEFT);
+    assert(oni_steer(g,ONI_LEFT));
+    for(int i=0;i<40&&g->wards[0].ms;i++)oni_step(g,10);
+    assert(!g->wards[0].ms);
+    /* A box of beans: the oni turns, is worth points, and goes home. */
+    oni_init(g,5,0);g->phase=ONI_RUN;
+    g->hero=(OniMover){1,4,ONI_DOWN,0};g->wish=ONI_DOWN;
+    g->foes[0].state=FOE_OUT;g->foes[0].at=(OniMover){1,8,ONI_UP,0};
+    for(int i=0;i<25&&!g->box_ms;i++)oni_step(g,10);
+    assert(g->box_ms&&g->foes[0].scared);
+    g->foes[0].at=g->hero;
     unsigned before=g->score;
-    bur_step(g,10);
-    assert(g->score>=before+150&&g->beetles[0].state==BEETLE_HIDDEN&&g->phase==BUR_RUN);
+    oni_step(g,10);
+    assert(g->score>=before+150&&g->foes[0].state==FOE_HIDDEN&&g->phase==ONI_RUN);
     /* Caught without one: three lives, then the pop-up, and the best is kept. */
     for(int life=3;life>0;life--){
-        g->phase=BUR_RUN;g->glow_ms=0;
-        g->beetles[0].state=BEETLE_OUT;g->beetles[0].scared=0;g->beetles[0].at=g->mole;
+        g->phase=ONI_RUN;g->box_ms=0;
+        g->foes[0].state=FOE_OUT;g->foes[0].scared=0;g->foes[0].at=g->hero;
         app_tick(&a,10);
-        assert(g->phase==BUR_CAUGHT&&(int)g->lives==life);
+        assert(g->phase==ONI_CAUGHT&&(int)g->lives==life);
         for(int i=0;i<16;i++)app_tick(&a,100);
     }
-    assert(a.view==VIEW_OVER&&g->score&&a.best_burrow==g->score);
-    assert(app_input(&a,"k u 218")&&a.view==VIEW_PLAY&&a.burrow.phase==BUR_READY&&a.burrow.lives==3);
+    assert(a.view==VIEW_OVER&&g->score&&a.best_oni==g->score);
+    assert(app_input(&a,"k u 218")&&a.view==VIEW_PLAY&&a.oni.phase==ONI_READY&&a.oni.lives==3);
     assert(app_input(&a,"k u 170")&&a.view==VIEW_PAUSE&&!app_tick(&a,100));
     /* Clearing the garden brings the next one. */
-    a.view=VIEW_PLAY;g->phase=BUR_RUN;
-    for(int r=0;r<BUR_ROWS;r++)for(int c=0;c<BUR_COLS;c++)g->food[r][c]=BUR_NONE;
-    g->mole=(BurMover){3,1,BUR_RIGHT,0};g->wish=BUR_RIGHT;g->food[1][4]=BUR_SEED;g->seeds_left=1;
+    a.view=VIEW_PLAY;g->phase=ONI_RUN;
+    for(int r=0;r<ONI_ROWS;r++)for(int c=0;c<ONI_COLS;c++)g->food[r][c]=ONI_NONE;
+    g->hero=(OniMover){3,1,ONI_RIGHT,0};g->wish=ONI_RIGHT;g->food[1][4]=ONI_BEAN;g->beans_left=1;
     for(int i=0;i<60;i++)app_tick(&a,100);
-    assert(g->level==2&&g->maze==1&&g->seeds_left>150);
-    /* Anything may be pressed: nothing leaves the tunnels. */
-    bur_init(g,77,0);
+    assert(g->level==2&&g->maze==1&&g->beans_left>150);
+    /* Anything may be pressed: nothing leaves the paths. */
+    oni_init(g,77,0);
     unsigned r=9;
     for(int i=0;i<200000;i++){
         r=r*1664525u+1013904223u;
-        if(i%20==0)bur_steer(g,(int)(r>>9&3));
-        if((r>>12)%300==0)bur_plug(g);
-        bur_step(g,10);
-        assert(bur_open(g->maze,g->mole.c,g->mole.r)&&g->mole.p>=0&&g->mole.p<BUR_UNIT);
-        for(int k=0;k<BUR_BEETLES;k++)assert(bur_open(g->maze,g->beetles[k].at.c,g->beetles[k].at.r));
-        if(g->ended)bur_init(g,r,0);
+        if(i%20==0)oni_steer(g,(int)(r>>9&3));
+        if((r>>12)%300==0)oni_ward(g);
+        oni_step(g,10);
+        assert(oni_open(g->maze,g->hero.c,g->hero.r)&&g->hero.p>=0&&g->hero.p<ONI_UNIT);
+        for(int k=0;k<ONI_FOES;k++)assert(oni_open(g->maze,g->foes[k].at.c,g->foes[k].at.r));
+        if(g->ended)oni_init(g,r,0);
     }
 }
 static void test_mahjong(void) {
@@ -494,8 +494,8 @@ static void test_mahjong(void) {
     assert(app_input(&a,"k u 170")&&app_input(&a,"k u 170")&&a.quit);
 }
 int main(void) {
-    test_burrow_mazes();
-    test_burrow();
+    test_oni_mazes();
+    test_oni();
     test_mahjong();
     test_tempest();
     test_orbit();

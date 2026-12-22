@@ -120,8 +120,8 @@ static void start(ArcadeApp *a, int game, int restart) {
         tempest_init(&a->tempest,next_seed(a),!restart);
     } else if(game==ARCADE_ASTEROIDS){
         ast_init(&a->asteroids,next_seed(a),!restart);
-    } else if(game==ARCADE_BURROW){
-        bur_init(&a->burrow,next_seed(a),!restart);
+    } else if(game==ARCADE_ONI){
+        oni_init(&a->oni,next_seed(a),!restart);
     } else if(game==ARCADE_ORBIT){
         orbit_init(&a->orbit,next_seed(a),restart?a->orbit.mode:ORBIT_CLASSIC,!restart);
     } else if(game==ARCADE_POOL){
@@ -156,8 +156,8 @@ static void save_best(ArcadeApp *a) {
         a->best_tempest=a->tempest.score;
     if(a->game==ARCADE_ASTEROIDS && a->asteroids.score>a->best_asteroids)
         a->best_asteroids=a->asteroids.score;
-    if(a->game==ARCADE_BURROW && a->burrow.score>a->best_burrow)
-        a->best_burrow=a->burrow.score;
+    if(a->game==ARCADE_ONI && a->oni.score>a->best_oni)
+        a->best_oni=a->oni.score;
     if(a->game==ARCADE_MINES&&a->mini.won&&a->mini.level>=0&&a->mini.level<MS_LEVELS){
         unsigned *best=&a->best_mines[a->mini.level];
         if(!*best||a->mini.elapsed_s<*best){*best=a->mini.elapsed_s;a->dirty=1;a->mines_record=1;}
@@ -207,9 +207,9 @@ static int select_option(ArcadeApp *a) {
     } else if(a->game==ARCADE_ASTEROIDS){
         if(a->asteroids.ready)return ast_start(&a->asteroids);
         return ast_fire(&a->asteroids);
-    } else if(a->game==ARCADE_BURROW){
-        if(a->burrow.phase==BUR_TITLE)return bur_start(&a->burrow);
-        return bur_plug(&a->burrow);
+    } else if(a->game==ARCADE_ONI){
+        if(a->oni.phase==ONI_TITLE)return oni_start(&a->oni);
+        return oni_ward(&a->oni);
     } else if(a->game==ARCADE_ORBIT){
         if(!a->orbit.ready)return 0;
         /* Restart the scheduler for the selected mode without changing the seed. */
@@ -246,8 +246,8 @@ static int wheel(ArcadeApp *a, int movement) {
         return tempest_move(&a->tempest,movement,a->theme.wheel_percent);
     if(a->view==VIEW_PLAY&&a->game==ARCADE_ASTEROIDS)
         return ast_rotate(&a->asteroids,movement,a->theme.wheel_percent);
-    if(a->view==VIEW_PLAY&&a->game==ARCADE_BURROW)
-        return bur_wheel(&a->burrow,movement,a->theme.wheel_percent);
+    if(a->view==VIEW_PLAY&&a->game==ARCADE_ONI)
+        return oni_wheel(&a->oni,movement,a->theme.wheel_percent);
     if(a->view==VIEW_PLAY&&a->game==ARCADE_ORBIT){
         if(a->orbit.ready){
             a->wheel_remainder-=movement*a->theme.wheel_percent;
@@ -335,7 +335,7 @@ static int key(ArcadeApp *a, int button) {
             if(a->game==ARCADE_POOL)a->pool.charging=0;
             if(a->game==ARCADE_TEMPEST){a->tempest.held=0;a->tempest.wheel_carry=0;}
             if(a->game==ARCADE_ASTEROIDS){a->asteroids.firing=a->asteroids.thrust=0;a->asteroids.wheel_carry=0;}
-            if(a->game==ARCADE_BURROW)a->burrow.wheel_carry=0;
+            if(a->game==ARCADE_ONI)a->oni.wheel_carry=0;
             a->view = VIEW_PAUSE; a->option = 0;
         }
         else if (a->view == VIEW_PAUSE) { save_best(a); if(a->native_menu)a->quit=1;else a->view = VIEW_SELECT; }
@@ -357,7 +357,7 @@ static int key(ArcadeApp *a, int button) {
         if(button==KEY_PLAY){a->asteroids.firing=a->asteroids.thrust=0;a->view=VIEW_PAUSE;a->option=0;return 1;}
         return 0;
     }
-    if(a->game==ARCADE_BURROW){ /* the turns are taken on the press: see burrow_input */
+    if(a->game==ARCADE_ONI){ /* the turns are taken on the press: see oni_input */
         if(button==KEY_PLAY){a->view=VIEW_PAUSE;a->option=0;return 1;}
         return 0;
     }
@@ -475,20 +475,20 @@ static int mines_touch(ArcadeApp *a,int x,int y){
     finish(a);
     return acted;
 }
-/* Burrow's keys and touch. A turn is wanted the moment it is asked for, so the buttons act when
+/* Oni Out's keys and touch. A turn is wanted the moment it is asked for, so the buttons act when
  * pressed and a swipe as soon as it has gone SWIPE_PX; the finger can stay down and swipe on.
- * A tap sends the mole that way from where it is, and a tap on the mole kicks up a plug. */
-enum { SWIPE_PX = 16, MOLE_PX = 16 };
-static int burrow_input(ArcadeApp *a,char kind,char edge,int x,int y){
-    Q2Burrow *g=&a->burrow;
+ * A tap sends the daruma that way from where it is, and a tap on the daruma lays a ward. */
+enum { SWIPE_PX = 16, HERO_PX = 16 };
+static int oni_input(ArcadeApp *a,char kind,char edge,int x,int y){
+    Q2Oni *g=&a->oni;
     if(kind=='k'){
         int turn=x==KEY_LEFT||x==KEY_PREV?-1:x==KEY_RIGHT||x==KEY_NEXT?1:0;
         if(edge=='d'){
-            if(turn)return bur_turn(g,turn);
-            return x==KEY_CENTER?bur_plug(g):0;
+            if(turn)return oni_turn(g,turn);
+            return x==KEY_CENTER?oni_ward(g):0;
         }
         if(edge!='u'||turn)return 0;
-        if(x==KEY_CENTER)return bur_start(g);
+        if(x==KEY_CENTER)return oni_start(g);
         return key(a,x);
     }
     if(edge=='d'){a->touch_x=x;a->touch_y=y;a->dragged=0;return 0;}
@@ -496,16 +496,16 @@ static int burrow_input(ArcadeApp *a,char kind,char edge,int x,int y){
     if(edge=='u'){
         if(a->dragged)return 0;
         if(y<arcade_bar_h(&a->theme))return key(a,KEY_RETURN);
-        if(g->phase==BUR_TITLE)return bur_start(g);
+        if(g->phase==ONI_TITLE)return oni_start(g);
         int mx,my;
-        bur_pos(&g->mole,&mx,&my);
-        dx=x-BUR_X-mx/256;dy=y-BUR_Y-my/256;
-        if(dx*dx+dy*dy<MOLE_PX*MOLE_PX)return bur_plug(g);
-    }else if(edge!='m'||a->dragged==2||g->phase==BUR_TITLE||
+        oni_pos(&g->hero,&mx,&my);
+        dx=x-ONI_X-mx/256;dy=y-ONI_Y-my/256;
+        if(dx*dx+dy*dy<HERO_PX*HERO_PX)return oni_ward(g);
+    }else if(edge!='m'||a->dragged==2||g->phase==ONI_TITLE||
              (dx<SWIPE_PX&&dx>-SWIPE_PX&&dy<SWIPE_PX&&dy>-SWIPE_PX))return 0;
     else{a->touch_x=x;a->touch_y=y;a->dragged=1;}
     int across=(dx<0?-dx:dx)>(dy<0?-dy:dy);
-    return bur_steer(g,across?(dx>0?BUR_RIGHT:BUR_LEFT):dy>0?BUR_DOWN:BUR_UP);
+    return oni_steer(g,across?(dx>0?ONI_RIGHT:ONI_LEFT):dy>0?ONI_DOWN:ONI_UP);
 }
 int app_input(ArcadeApp *a, const char *message) {
     if (!message || !message[0] || message[1] != ' ') return 0;
@@ -554,9 +554,9 @@ int app_input(ArcadeApp *a, const char *message) {
     if (!message[2] || message[3] != ' ') return 0;
     const char *p = message + 4;
     int x = number(&p);
-    if(a->game==ARCADE_BURROW&&a->view==VIEW_PLAY&&(message[0]=='k'||message[0]=='t')){
+    if(a->game==ARCADE_ONI&&a->view==VIEW_PLAY&&(message[0]=='k'||message[0]=='t')){
         const char *q=p;int y=message[0]=='t'?number(&q):0;
-        return x<2000000&&y<2000000?burrow_input(a,message[0],message[2],x,y):0;
+        return x<2000000&&y<2000000?oni_input(a,message[0],message[2],x,y):0;
     }
     if(a->game==ARCADE_ASTEROIDS&&a->view==VIEW_PLAY){
         Q2Asteroids *g=&a->asteroids;
@@ -678,7 +678,7 @@ int app_animated(const ArcadeApp *a) {
     if(a->game==ARCADE_MAHJONG)return 0;
     if(a->game==ARCADE_TEMPEST)return a->view==VIEW_PLAY&&!a->tempest.ready&&!a->tempest.ended;
     if(a->game==ARCADE_ASTEROIDS)return a->view==VIEW_PLAY&&!a->asteroids.ended; /* the title drifts too */
-    if(a->game==ARCADE_BURROW)return a->view==VIEW_PLAY&&a->burrow.phase!=BUR_TITLE&&!a->burrow.ended;
+    if(a->game==ARCADE_ONI)return a->view==VIEW_PLAY&&a->oni.phase!=ONI_TITLE&&!a->oni.ended;
     if(a->game==ARCADE_CRUSH)return a->view==VIEW_PLAY&&a->crush.animation&&!a->crush.game.paused;
     if(a->game==ARCADE_DIAMOND)return a->view==VIEW_PLAY&&diamond_animated(&a->diamond);
     if(a->game==ARCADE_ORBIT)return a->view==VIEW_PLAY&&!a->orbit.ready&&!a->orbit.ended;
@@ -701,11 +701,11 @@ int app_tick(ArcadeApp *a, unsigned elapsed_ms) {
         if(a->asteroids.ended){a->view=VIEW_OVER;a->option=0;}
         return elapsed_ms!=0;
     }
-    if(a->game==ARCADE_BURROW){
-        bur_step(&a->burrow,elapsed_ms);
-        /* A best is written to the card, so between runs and not at every seed. */
-        if(a->burrow.phase!=BUR_RUN)save_best(a);
-        if(a->burrow.ended){a->view=VIEW_OVER;a->option=0;}
+    if(a->game==ARCADE_ONI){
+        oni_step(&a->oni,elapsed_ms);
+        /* A best is written to the card, so between runs and not at every bean. */
+        if(a->oni.phase!=ONI_RUN)save_best(a);
+        if(a->oni.ended){a->view=VIEW_OVER;a->option=0;}
         return elapsed_ms!=0;
     }
     if(a->game==ARCADE_CRUSH)return crush_tick(&a->crush,elapsed_ms);
