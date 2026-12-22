@@ -65,6 +65,7 @@ static void game_art(void) {
     assert(count_bright(0xb0)<lit); /* the ship was drawn */
     app.game=ARCADE_BURROW;
     bur_init(&app.burrow,12,0);
+    app.burrow.phase=BUR_RUN; /* no Ready? over the seeds */
     app_render(&app,frame,SCREEN_H);
     assert(count_color(0x21140d)>15000); /* the tunnels */
     int seeds=count_color(0xf3dfa6);
