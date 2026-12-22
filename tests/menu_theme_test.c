@@ -63,6 +63,15 @@ static void game_art(void) {
     app.asteroids.alive=0;app.asteroids.respawn_ms=1000;
     app_render(&app,frame,SCREEN_H);
     assert(count_bright(0xb0)<lit); /* the ship was drawn */
+    app.game=ARCADE_BURROW;
+    bur_init(&app.burrow,12,0);
+    app_render(&app,frame,SCREEN_H);
+    assert(count_color(0x21140d)>15000); /* the tunnels */
+    int seeds=count_color(0xf3dfa6);
+    assert(seeds>=app.burrow.seeds_left-4); /* each has a clear middle */
+    for(int c=2;c<8;c++)app.burrow.food[1][c]=BUR_NONE;
+    app_render(&app,frame,SCREEN_H);
+    assert(count_color(0xf3dfa6)<seeds); /* an eaten seed is gone */
     app.game=ARCADE_MINES;
     mini_init(&app.mini,MINI_MINES,12);
     app_render(&app,frame,SCREEN_H);

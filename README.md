@@ -1,6 +1,6 @@
 # Q2 Arcade — downloadable game collection for Shanling Q2
 
-Q2 Arcade brings **Sudoku**, **Bricks**, **Solitaire**, **Snake**, **Pong**, **Tetris**, **Breakout**, **Asteroids**, **Minesweeper**, **8-Ball Pool**, **Orbit**, **Diamond Says**, **Diamond Bonded**, **Tempest**, and **Mahjong** to Q2 Pod as one optional SD-card application.
+Q2 Arcade brings **Sudoku**, **Bricks**, **Solitaire**, **Snake**, **Pong**, **Tetris**, **Breakout**, **Asteroids**, **Minesweeper**, **8-Ball Pool**, **Orbit**, **Diamond Says**, **Diamond Bonded**, **Tempest**, **Mahjong**, and **Burrow** to Q2 Pod as one optional SD-card application.
 
 The original Pong/Blocks/Breakout gameplay cores and the portable framework are migrated from [`q2-pod/new-builtin-games`](https://github.com/lampsonlnguyen/q2-pod/tree/new-builtin-games). Unlike the original firmware version, these games are self-contained in one MIPS card executable with a launcher, Q2 framebuffer renderer and input-socket client.
 
@@ -16,6 +16,7 @@ Actual 375 × 320 gameplay frames from the native Arcade renderer (host capture)
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/burrow.png" width="240" alt="Burrow gameplay">
   <img src="docs/screenshots/diamond-crush.png" width="240" alt="Diamond Crush gameplay">
   <img src="docs/screenshots/diamond-says.png" width="240" alt="Diamond Says gameplay">
   <img src="docs/screenshots/minesweeper.png" width="240" alt="Minesweeper gameplay">
@@ -63,11 +64,11 @@ If you installed an older build, rename the SD-card folder `.q2-arcade` to `.arc
 
 ### Game covers
 
-The 15 editable JPEGs are checked in under `assets/covers/`, named by game URI. Replace a cover with a 128 x 128 RGB JPEG to customize it. The build validates the complete inventory and copies the exact JPEG bytes to the native FNV-1a artwork filename. There is no cover generation or font dependency in the normal build.
+The 17 editable JPEGs are checked in under `assets/covers/`, named by game URI. Replace a cover with a 128 x 128 RGB JPEG to customize it. The build validates the complete inventory and copies the exact JPEG bytes to the native FNV-1a artwork filename. There is no cover generation or font dependency in the normal build.
 
 ### Controls
 
-The native Q2 Pod launcher contains fifteen games. On firmware advertising `covers`, Arcade opens straight into Cover Flow: every game is a cover with its own illustration (128 x 128 JPEG) from [assets/covers](assets/covers), and **Music in Games** is the last cover, its caption showing on or off. Turn the wheel or swipe, press Centre or tap the centred cover to launch a game (or flip Music in Games), and press Return to leave Arcade. The firmware draws Cover Flow, so no on-device renderer or image decoder is needed. Older firmware shows the same games as an ordinary list, with Music in Games as the last row; turn the wheel to scroll and press Centre or tap to open a game.
+The native Q2 Pod launcher contains sixteen games. On firmware advertising `covers`, Arcade opens straight into Cover Flow: every game is a cover with its own illustration (128 x 128 JPEG) from [assets/covers](assets/covers), and **Music in Games** is the last cover, its caption showing on or off. Turn the wheel or swipe, press Centre or tap the centred cover to launch a game (or flip Music in Games), and press Return to leave Arcade. The firmware draws Cover Flow, so no on-device renderer or image decoder is needed. Older firmware shows the same games as an ordinary list, with Music in Games as the last row; turn the wheel to scroll and press Centre or tap to open a game.
 
 | Game | Controls | Goal |
 | --- | --- | --- |
@@ -85,6 +86,7 @@ The native Q2 Pod launcher contains fifteen games. On firmware advertising `cove
 | Diamond Bonded | Wheel and Centre or touch/swipe | Match three or more, chain combos |
 | Tempest | Wheel around the rim, Centre to fire, touch to aim/fire | Survive escalating waves of tunnel enemies |
 | Mahjong | Wheel and Centre or tap free tiles; menu for hint, undo, shuffle | Clear all 32 matching pairs |
+| Burrow | Wheel turns the mole (an eighth of a turn each), or swipe; Centre, or a tap on the mole, plugs the tunnel behind (with the buttons: Left/Right turn, Play pauses) | Eat every seed in the garden and keep away from the beetles |
 
 [Mahjong](https://github.com/lampsonlnguyen/q2-majhong/tree/8e237c43364d7d717b2353667dafde778f2b6ce3) is game 15, retaining the original two-layer 64-tile solitaire board, artwork, hints, undo, shuffle and new-game confirmation. Arcade uses firmware wheel sensitivity, saves progress atomically in `.arcade/mahjong.state`, and can migrate a valid standalone `.mahjong/state` save. The original source, tests and notices are in `games/mahjong`.
 
@@ -99,6 +101,8 @@ Minesweeper is styled after the Windows XP game: grey bevelled window, red LED m
 [Diamond Bonded](https://github.com/lampsonlnguyen/q2-diamond-crush/tree/f7ce262e1680af897fc19edb28a6d20ebcacdedd) is game 13, imported from the preserved original game, not the iPod remake. Its original 8×5 board, six sprites, swap animation, cascading scoring, touch controls and four WAV sounds are retained. Back pauses, Centre resumes, and Back again returns to the games list. The original audio worker runs only with Music in Games off. Best score is stored separately from Diamond Says. The source is under `games/diamond-crush`; the Q2 build additionally requires Pillow and the V1.36 ALSA sysroot (prepared by CI).
 
 Tempest is game 14, an original C vector-style tunnel shooter with twelve lanes, two enemy types, progressively faster waves, three lives, and a saved best score. Centre starts, then press or hold it to fire; the wheel steers around the rim using the firmware sensitivity setting. Touch a lane to aim and shoot, or the centre of the tunnel to fire in place. Back pauses with Arcade's standard Resume, Restart, Games and Exit menu. The first build uses original vector graphics and no dedicated sound effects. Music in Games remains available.
+
+Burrow is game 16, an original maze chase. A mole eats its way through a garden's tunnels while beetles hunt it: three at first, four from the third garden, each with its own way of hunting. The wheel sets the turn the mole will take at the next opening, shown by a small arrow; turning on to the opposite way reverses it at once. Centre kicks up a plug of earth in the tunnel behind, which stops beetles for six seconds while the mole can still dig through. You start with one plug and earn another every 45 seeds, up to three. A glowcap mushroom lights the mole's lamp and frightens the beetles for a few seconds: catch them for 150, 300, 600 and 1,200 points. A truffle appears twice in each garden. There are four gardens, each its own colour, then they come round again faster, and an extra life at every 10,000 points. The best score is saved in `.arcade/burrow.best`. All of its mazes, creatures and rules (`core/burrow_core.c`) were made for Arcade.
 
 Orbit is an original circular survival game with four modes: Orbit (classic), Hexagon, Chaos (faster and narrower gaps), and Zen (collision-free practice). Choose a mode with the wheel, then press Centre to start. Rotate clockwise or counterclockwise to stay inside the gaps. Sweep, Zigzag, Twin Gates, Spiral and Rush sequences vary the pace and steering challenge. In competitive modes a new pattern unlocks every 8 seconds, and play switches between them in short runs of 2–4 rings in a random order. Later on, Twin Gates and Spiral rings rotate in alternating directions and Sweep gaps drift back against you. Gaps narrow and speed keeps rising throughout. A streak counter and pulse reward successful dodges. Zen removes collisions and Rush sequences. Return pauses; Restart immediately retries the selected mode. Best survival times are saved for the three competitive modes. Existing Blocks and Breakout scores are preserved when upgrading. Orbit uses Arcade's existing Music in Games option; no dedicated soundtrack is included.
 
@@ -151,6 +155,7 @@ The distributable file is **`dist/q2-arcade.zip`**. There is no requirement for 
 - `core/breakout_core.c/.h` — portable Breakout logic.
 - `core/mini_games.c/.h` — Minesweeper rules.
 - `core/asteroids_core.c/.h` — Asteroids rules and physics.
+- `core/burrow_core.c/.h` — Burrow's gardens, mole and beetles.
 - `core/game_framework.c/.h` — shared lifecycle, input, update callback infrastructure.
 - `src/app.c/.h` — arcade launcher and input/update adapters.
 - `src/theme.c/.h` — Q2 Pod's look: the theme, accent, Light Mode, card theme and pop-up colors.

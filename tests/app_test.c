@@ -377,6 +377,107 @@ static void test_tempest(void) {
         assert(g.lane>=0&&g.lane<TEMPEST_LANES&&g.lives<=3);
     }
 }
+static void test_burrow_mazes(void) {
+    for(int m=0;m<BUR_MAZES;m++){
+        Q2Burrow g;bur_init(&g,1,0);
+        g.level=(unsigned)(m?m:BUR_MAZES);g.phase=BUR_CLEARED;g.phase_ms=10;
+        bur_step(&g,10);
+        assert(g.maze==m&&g.phase==BUR_READY&&g.seeds_left>150);
+        int queue[BUR_ROWS*BUR_COLS],seen[BUR_ROWS*BUR_COLS]={0},head=0,tail=0,open=0,caps=0,holes=0;
+        queue[tail++]=g.start_r*BUR_COLS+g.start_c;seen[queue[0]]=1;
+        while(head<tail){
+            int c=queue[head]%BUR_COLS,r=queue[head]/BUR_COLS,ways=0;++head;
+            for(int d=0;d<4;d++){
+                int nc=(c+bur_step_c(d)+BUR_COLS)%BUR_COLS,nr=r+bur_step_r(d);
+                if(!bur_open(m,nc,nr))continue;
+                ++ways;
+                if(!seen[nr*BUR_COLS+nc]){seen[nr*BUR_COLS+nc]=1;queue[tail++]=nr*BUR_COLS+nc;}
+            }
+            assert(ways>=2); /* no dead ends */
+        }
+        for(int r=0;r<BUR_ROWS;r++)for(int c=0;c<BUR_COLS;c++){
+            assert(bur_open(m,c,r)==bur_open(m,BUR_COLS-1-c,r));
+            open+=bur_open(m,c,r);caps+=g.food[r][c]==BUR_GLOWCAP;
+            assert(!g.food[r][c]||bur_open(m,c,r));
+        }
+        for(int i=0;i<BUR_BEETLES;i++)holes+=g.beetles[i].hole_r>0&&bur_open(m,g.beetles[i].hole_c,g.beetles[i].hole_r);
+        assert(tail==open&&caps==4&&holes==4); /* all of it can be reached */
+    }
+}
+static void test_burrow(void) {
+    ArcadeApp a;app_init(&a,42,0,0);
+    assert(app_launch(&a,ARCADE_BURROW)&&a.burrow.phase==BUR_TITLE&&!app_animated(&a));
+    assert(!app_input(&a,"k d 218")&&app_input(&a,"k u 218")&&a.burrow.phase==BUR_READY&&app_animated(&a));
+    Q2Burrow *g=&a.burrow;
+    /* The wheel: half a step does nothing, a whole one turns once, and it goes back. */
+    g->mole.dir=g->wish=BUR_RIGHT;
+    assert(!app_input(&a,"w -12")&&app_input(&a,"w -12")&&g->wish==BUR_DOWN);
+    assert(app_input(&a,"w 200")&&g->wish==BUR_RIGHT);
+    assert(!app_input(&a,"w 12"));
+    for(int i=0;i<30;i++)bur_step(g,10);
+    assert(!app_input(&a,"w 12")); /* old travel is forgotten */
+    /* The buttons act on the press, a swipe on the move, a tap on the release. */
+    assert(app_input(&a,"k d 223")&&g->wish==BUR_DOWN&&!app_input(&a,"k u 223"));
+    assert(app_input(&a,"k d 222")&&g->wish==BUR_RIGHT&&!app_input(&a,"k u 222"));
+    assert(!app_input(&a,"t d 100 100")&&!app_input(&a,"t m 108 100"));
+    assert(app_input(&a,"t m 100 80")&&g->wish==BUR_UP&&app_input(&a,"t m 70 82")&&g->wish==BUR_LEFT);
+    assert(!app_input(&a,"t u 70 82")&&g->wish==BUR_LEFT);
+    assert(!app_input(&a,"t d 340 230")&&app_input(&a,"t u 340 230")&&g->wish==BUR_RIGHT);
+    /* Seeds, and the best only written between runs. */
+    while(g->phase==BUR_READY)app_tick(&a,20);
+    for(int i=0;i<100;i++){bur_steer(g,BUR_UP);app_tick(&a,20);}
+    assert(g->score>=20&&g->score%10==0&&!a.best_burrow);
+    /* A plug holds a beetle back, and the mole digs through it. */
+    bur_init(g,5,0);g->phase=BUR_RUN;
+    g->mole=(BurMover){5,1,BUR_RIGHT,0};g->wish=BUR_RIGHT;g->food[1][5]=BUR_NONE;
+    assert(app_input(&a,"k d 218")&&g->charges==0&&g->plugs[0].ms&&g->plugs[0].c==4&&g->plugs[0].r==1);
+    assert(!app_input(&a,"k d 218"));
+    g->beetles[0].state=BEETLE_OUT;g->beetles[0].at=(BurMover){3,1,BUR_RIGHT,0};g->hunting=1;g->mood_ms=9000;
+    bur_step(g,100);
+    assert(g->beetles[0].at.dir==BUR_LEFT);
+    assert(bur_steer(g,BUR_LEFT));
+    for(int i=0;i<40&&g->plugs[0].ms;i++)bur_step(g,10);
+    assert(!g->plugs[0].ms);
+    /* A glowcap: the beetle turns, is worth points, and goes home. */
+    bur_init(g,5,0);g->phase=BUR_RUN;
+    g->mole=(BurMover){1,4,BUR_DOWN,0};g->wish=BUR_DOWN;
+    g->beetles[0].state=BEETLE_OUT;g->beetles[0].at=(BurMover){1,8,BUR_UP,0};
+    for(int i=0;i<25&&!g->glow_ms;i++)bur_step(g,10);
+    assert(g->glow_ms&&g->beetles[0].scared);
+    g->beetles[0].at=g->mole;
+    unsigned before=g->score;
+    bur_step(g,10);
+    assert(g->score>=before+150&&g->beetles[0].state==BEETLE_HIDDEN&&g->phase==BUR_RUN);
+    /* Caught without one: three lives, then the pop-up, and the best is kept. */
+    for(int life=3;life>0;life--){
+        g->phase=BUR_RUN;g->glow_ms=0;
+        g->beetles[0].state=BEETLE_OUT;g->beetles[0].scared=0;g->beetles[0].at=g->mole;
+        app_tick(&a,10);
+        assert(g->phase==BUR_CAUGHT&&(int)g->lives==life);
+        for(int i=0;i<16;i++)app_tick(&a,100);
+    }
+    assert(a.view==VIEW_OVER&&g->score&&a.best_burrow==g->score);
+    assert(app_input(&a,"k u 218")&&a.view==VIEW_PLAY&&a.burrow.phase==BUR_READY&&a.burrow.lives==3);
+    assert(app_input(&a,"k u 170")&&a.view==VIEW_PAUSE&&!app_tick(&a,100));
+    /* Clearing the garden brings the next one. */
+    a.view=VIEW_PLAY;g->phase=BUR_RUN;
+    for(int r=0;r<BUR_ROWS;r++)for(int c=0;c<BUR_COLS;c++)g->food[r][c]=BUR_NONE;
+    g->mole=(BurMover){3,1,BUR_RIGHT,0};g->wish=BUR_RIGHT;g->food[1][4]=BUR_SEED;g->seeds_left=1;
+    for(int i=0;i<60;i++)app_tick(&a,100);
+    assert(g->level==2&&g->maze==1&&g->seeds_left>150);
+    /* Anything may be pressed: nothing leaves the tunnels. */
+    bur_init(g,77,0);
+    unsigned r=9;
+    for(int i=0;i<200000;i++){
+        r=r*1664525u+1013904223u;
+        if(i%20==0)bur_steer(g,(int)(r>>9&3));
+        if((r>>12)%300==0)bur_plug(g);
+        bur_step(g,10);
+        assert(bur_open(g->maze,g->mole.c,g->mole.r)&&g->mole.p>=0&&g->mole.p<BUR_UNIT);
+        for(int k=0;k<BUR_BEETLES;k++)assert(bur_open(g->maze,g->beetles[k].at.c,g->beetles[k].at.r));
+        if(g->ended)bur_init(g,r,0);
+    }
+}
 static void test_mahjong(void) {
     ArcadeApp a;app_init(&a,42,0,0);
     assert(app_launch(&a,ARCADE_MAHJONG)&&mj_remaining(&a.mahjong.mj_game)==64);
@@ -393,6 +494,8 @@ static void test_mahjong(void) {
     assert(app_input(&a,"k u 170")&&app_input(&a,"k u 170")&&a.quit);
 }
 int main(void) {
+    test_burrow_mazes();
+    test_burrow();
     test_mahjong();
     test_tempest();
     test_orbit();
@@ -408,7 +511,7 @@ int main(void) {
     assert(app_input(&pool,"k u 170")&&pool.runner.status==Q2_GAME_PAUSED);
     assert(!app_tick(&pool,100));
     assert(app_input(&pool,"k u 218")&&pool.runner.status==Q2_GAME_RUNNING);
-    assert(ARCADE_GAME_COUNT-ARCADE_SUDOKU==15);
+    assert(ARCADE_GAME_COUNT-ARCADE_SUDOKU==16);
     test_wheel_sensitivity();
     test_launcher();test_blocks();test_breakout();test_handheld();test_asteroids();test_asteroids();
     puts("Q2 Arcade card-app input and game integration tests passed");
