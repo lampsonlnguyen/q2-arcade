@@ -1011,67 +1011,83 @@ static void oni_sow(const Q2Oni*g){
     dimmed=shade;
 }
 static void oni_disc(u32*d,unsigned s,int cx,int cy,int r,u32 color,int alpha){blob(d,s,cx,cy,r,r,65536,0,color,alpha);}
-/* (u, v) along and across a heading, onto the screen */
-typedef struct {int x,y,co,si;} OniPose;
-static int pose_x(const OniPose*p,int u,int v){return p->x+(int)(((long long)u*p->co-(long long)v*p->si)>>16);}
-static int pose_y(const OniPose*p,int u,int v){return p->y+(int)(((long long)u*p->si+(long long)v*p->co)>>16);}
-static void part(u32*d,unsigned s,const OniPose*p,int u,int v,int ru,int rv,u32 c){
-    blob(d,s,pose_x(p,u,v),pose_y(p,u,v),ru,rv,p->co,p->si,c,255);
-}
-/* The hero: a golden daruma, the round doll that always gets back up. It rocks from side to side
- * as it goes and looks where it is headed; caught, it tumbles. */
-static void daruma(u32*d,unsigned s,int x,int y,int tilt,int look,int size,int glad){
-    OniPose p={x,y,ast_cos(tilt),ast_sin(tilt)};
-    int lx=oni_step_c(look)*14,ly=oni_step_r(look)*10;
-    #define Z(n) ((n)*size/16)
-    part(d,s,&p,0,Z(6),Z(108),Z(104),0xb8780f);
-    part(d,s,&p,0,0,Z(104),Z(98),0xf4bd2c);
-    part(d,s,&p,Z(-40),Z(-58),Z(26),Z(14),0xffe58c);
-    for(int side=-1;side<=1;side+=2)part(d,s,&p,Z(side*62),Z(56),Z(22),Z(10),0xd23c2a); /* painted trim */
-    part(d,s,&p,0,Z(70),Z(20),Z(16),0xd23c2a);
-    part(d,s,&p,Z(lx),Z(ly-12),Z(76),Z(50),0xfff0d6);                    /* the face */
-    for(int side=-1;side<=1;side+=2){
-        part(d,s,&p,Z(lx+side*36),Z(ly-46),Z(34),Z(12),0x241a18);         /* brows */
-        part(d,s,&p,Z(lx+side*32),Z(ly-14),Z(23),Z(23),0xffffff);
-        if(glad)part(d,s,&p,Z(lx+side*32),Z(ly-14),Z(20),Z(9),0x241a18);
-        else part(d,s,&p,Z(lx*3/2+side*32),Z(ly*3/2-14),Z(13),Z(14),0x241a18);
-        part(d,s,&p,Z(lx+side*26),Z(ly+22),Z(26),Z(8),0x241a18);          /* moustache */
+/* Original 14x14 pixel art. Nearest-neighbour scaling keeps the sprites crisp
+ * at native size, on the title screen and in the lives counter.
+ * The bitmap is sampled into a clipped rectangle using the existing renderer. */
+enum { ONI_SPRITE = 14 };
+static void oni_sprite(u32*d,unsigned s,int x,int y,int size,
+                       const char art[ONI_SPRITE][ONI_SPRITE+1],const u32*colors,
+                       int dir,int frame,int hero,int glad){
+    int n=(ONI_SPRITE*size+8)/16;
+    if(n<1)return;
+    int left=(x+8)/16-n/2,top=(y+8)/16-n/2;
+    int dx=oni_step_c(dir),dy=oni_step_r(dir);
+    for(int py=0;py<n;py++)for(int px=0;px<n;px++){
+        int u=px*ONI_SPRITE/n,v=py*ONI_SPRITE/n;
+        char c=art[v][u];
+        if(hero){
+            /* Move pupils a pixel toward the next corridor; nibble the beans. */
+            if(v>=5&&v<=7&&((u>=4&&u<=6)||(u>=8&&u<=10)))c='g';
+            if(!glad&&v==6+dy&&(u==5+dx||u==9+dx))c='a';
+            if(v==8&&u>=6+dx&&u<=7+dx)c='a';
+            if(frame&&v==9&&u>=6+dx&&u<=7+dx)c='a';
+            if(glad&&v==6&&((u>=4&&u<=5)||(u>=8&&u<=9)))c='a';
+        }else{
+            /* Stagger the two feet while running or fleeing. */
+            if(v==13&&((u>=3&&u<=5&&frame)||(u>=8&&u<=10&&!frame)))c=' ';
+            if(v==12&&((u>=3&&u<=5&&frame)||(u>=8&&u<=10&&!frame)))c='a';
+            if(v>=5&&v<=7&&((u>=3&&u<=5)||(u>=8&&u<=10)))c='g';
+            if(v==6+dy&&(u==4+dx||u==9+dx))c='a';
+            if(glad&&(v==8||v==9)&&(u==6||u==7))c='a';
+        }
+        if(c>='a'&&c<='g')fill(d,s,left+px,top+py,1,1,colors[c-'a']);
     }
-    #undef Z
 }
-/* An oni: horns, wild hair, fangs, a tiger-skin cloth and an iron club. */
+/* A golden daruma with painted red trim and a small animated mouth. */
+static void daruma(u32*d,unsigned s,int x,int y,int look,int size,int glad,int chew){
+    static const char art[ONI_SPRITE][ONI_SPRITE+1]={
+        "    aaaaaa    ",
+        "   abbbbbba   ",
+        "  abcbbbbbba  ",
+        " abccbbbbbbba ",
+        " abbeeeeeebba ",
+        "abbeeeeeeeebba",
+        "abbeeeeeeeebba",
+        "abbeeeeeeeebba",
+        "abbeeeeeeeebba",
+        "abbbeeeeeebbba",
+        " abbbbbbbbbba ",
+        " abffbbbbffba ",
+        "  adddddddda  ",
+        "   aaaaaaaa   ",
+    };
+    static const u32 colors[]={0x432415,0xf5be37,0xffe58c,0xc47b19,0xffedc8,0xb63b28,0xffffff};
+    oni_sprite(d,s,x,y,size,art,colors,look,chew,1,glad);
+}
+/* Horned, two-legged oni. One original silhouette, four skin palettes. */
 static void oni_foe(u32*d,unsigned s,int x,int y,int dir,int size,int stride,u32 skin,int scared){
-    OniPose p={x,y,65536,0};
-    int walk=stride<4?stride*8-12:44-stride*8,flip=dir==ONI_LEFT?-1:1;    /* -12..12 */
-    int lx=oni_step_c(dir)*12,ly=oni_step_r(dir)*8;
-    u32 dark=mix(skin,0,6),hair=scared?0x8f8a94:0x1b1418,horn=scared?0xd8d4c8:0xffefc2;
-    #define Z(n) ((n)*size/16)
-    if(!scared){ /* the club, over its shoulder */
-        part(d,s,&p,Z(flip*86),Z(20+walk/2),Z(12),Z(46),0x8b93a3);
-        part(d,s,&p,Z(flip*88),Z(-22+walk/2),Z(20),Z(34),0x5b6474);
-        part(d,s,&p,Z(flip*82),Z(-28+walk/2),Z(7),Z(8),0xd5dbe6);
+    static const char art[ONI_SPRITE][ONI_SPRITE+1]={
+        "  f        f  ",
+        "  ff      ff  ",
+        "  affaaaaffa  ",
+        " abbbbbbbbbba ",
+        "abccbbbbbbccba",
+        "abbggbbbbggbba",
+        "abbggbbbbggbba",
+        "abbbbbbbbbbbba",
+        " abbbbaaabbba ",
+        " abbbgbbgbbba ",
+        "  abbbbbbbba  ",
+        "  adddddddda  ",
+        "   ada  ada   ",
+        "   ada  ada   ",
+    };
+    u32 colors[]={0x271a29,skin,mix(skin,0xffffff,6),mix(skin,0,5),0xffe08a,0xffe9b3,0xffffff};
+    if(scared){
+        colors[1]=0x596d9a;colors[2]=0x93a9d4;colors[3]=0x344467;
+        colors[5]=0xc2d0e7;
     }
-    part(d,s,&p,Z(-28),Z(100-walk),Z(24),Z(14),dark);
-    part(d,s,&p,Z(28),Z(100+walk),Z(24),Z(14),dark);
-    part(d,s,&p,0,Z(52),Z(54),Z(40),skin);
-    part(d,s,&p,0,Z(72),Z(52),Z(22),scared?0xc9c4b4:0xf2c230);
-    for(int i=-1;i<=1;i++)part(d,s,&p,Z(i*28),Z(72),Z(7),Z(17),0x2a1c14);
-    for(int side=-1;side<=1;side+=2){
-        int lift=scared?-50:0; /* hands up when it runs */
-        part(d,s,&p,Z(side*62),Z(46+lift-side*walk/2),Z(18),Z(22),skin);
-        part(d,s,&p,Z(side*38),Z(-92),Z(12),Z(28),horn);
-    }
-    part(d,s,&p,0,Z(-46),Z(74),Z(42),hair);
-    part(d,s,&p,Z(-62),Z(-24),Z(20),Z(26),hair);
-    part(d,s,&p,Z(62),Z(-24),Z(20),Z(26),hair);
-    part(d,s,&p,0,Z(-20),Z(62),Z(48),skin);
-    for(int side=-1;side<=1;side+=2){
-        part(d,s,&p,Z(lx+side*26),Z(ly-26),Z(18),Z(scared?20:15),scared?0xffffff:0xfff27a);
-        part(d,s,&p,Z(lx*3/2+side*24),Z(ly*3/2-24),Z(8),Z(9),0x140c10);
-        if(!scared)part(d,s,&p,Z(lx+side*20),Z(ly+10),Z(6),Z(11),0xffffff);
-    }
-    part(d,s,&p,Z(lx),Z(ly+4),Z(scared?14:28),Z(scared?12:7),0x2a0f14);
-    #undef Z
+    oni_sprite(d,s,x,y,size,art,colors,dir,(stride/4)&1,0,scared);
 }
 /* A masu, the square wooden cup, heaped with roasted beans. */
 static void bean_box(u32*d,unsigned s,int cx,int cy,int pulse){
@@ -1150,17 +1166,14 @@ static void oni_render(u32*d,unsigned s,const ArcadeApp*a){
         for(int k=-1;k<=1;k++)if(!k||(k<0?bx>(SCREEN_W-ONI_X)*16:bx<ONI_X*16))
             oni_foe(d,s,bx+k*ROUND,by,b->at.dir,16,legs,pale?mix(skins[i],0xf2eee4,11):skins[i],pale);
     }
-    int tilt=0,size=16;
-    if(g->moving&&g->phase==ONI_RUN){
-        int rock=(int)(g->clock_ms/12%40);
-        tilt=((rock<20?rock:40-rock)-10)*5;
-    }
+    int look=g->hero.dir,size=16;
+    int chew=g->moving&&g->phase==ONI_RUN&&(g->clock_ms/100)%2;
     if(g->phase==ONI_CAUGHT){
         int gone=1400-(int)g->phase_ms;
-        if(gone>400){tilt=(gone-400)*3;size=16-(gone-400)*16/900;}
+        if(gone>400){look=(look+(gone-400)/120)&3;size=16-(gone-400)*16/900;}
     }
     if(size>2&&!g->ended)for(int k=-1;k<=1;k++)if(!k||(k<0?sx>(SCREEN_W-ONI_X)*16:sx<ONI_X*16))
-        daruma(d,s,sx+k*ROUND,sy,tilt&1023,g->hero.dir,size,g->phase==ONI_CLEARED);
+        daruma(d,s,sx+k*ROUND,sy,look,size,g->phase==ONI_CLEARED,chew);
     if(g->wish!=g->hero.dir&&(g->phase==ONI_RUN||g->phase==ONI_READY)){ /* the turn it will take */
         int wx=sx+oni_step_c(g->wish)*200,wy=sy+oni_step_r(g->wish)*200;
         int ux=oni_step_c(g->wish)*40,uy=oni_step_r(g->wish)*40;
@@ -1182,7 +1195,7 @@ static void oni_render(u32*d,unsigned s,const ArcadeApp*a){
     if(title){
         round_box(d,s,48,74,279,204,10,0xd23c2a);
         round_box(d,s,50,76,275,200,8,0x17111a);
-        daruma(d,s,102*16,103*16,0,ONI_RIGHT,34,0);
+        daruma(d,s,102*16,103*16,ONI_RIGHT,34,0,1);
         oni_foe(d,s,274*16,105*16,ONI_LEFT,32,2,skins[0],0);
         text(d,s,187,85,34,"ONI OUT",0xffffff,BAR,MID);
         text(d,s,187,130,20,"Wheel or swipe: turn",0xf0e4d4,CAPTION,MID);
@@ -1203,7 +1216,7 @@ static void oni_render(u32*d,unsigned s,const ArcadeApp*a){
         fill(d,s,x,mid-6,8,12,on?0xfff8e6:0x14101a);
         if(on){fill(d,s,x,mid-6,8,2,0xd23c2a);fill(d,s,x+3,mid-3,2,7,0x2b2024);}
     }
-    for(unsigned i=0;i+1<g->lives;i++)daruma(d,s,(324-(int)i*18)*16,mid*16,0,ONI_DOWN,12,0);
+    for(unsigned i=0;i+1<g->lives;i++)daruma(d,s,(324-(int)i*18)*16,mid*16,ONI_DOWN,12,0,0);
     if(g->phase==ONI_READY||g->phase==ONI_CLEARED){
         const char*say=g->phase==ONI_CLEARED?"Oni out, luck in!":g->level==1?"Ready?":0;
         char w[16]="Night ";
