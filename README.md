@@ -66,6 +66,10 @@ If you installed an older build, rename the SD-card folder `.q2-arcade` to `.arc
 
 The 17 editable JPEGs are checked in under `assets/covers/`, named by game URI. Replace a cover with a 128 x 128 RGB JPEG to customize it. The build validates the complete inventory and copies the exact JPEG bytes to the native FNV-1a artwork filename. There is no cover generation or font dependency in the normal build.
 
+### Languages
+
+Arcade shows the language Q2 Pod is set to, in 33 languages, and carries its own translations. See [lang/README.md](lang/README.md) to correct one.
+
 ### Controls
 
 The native Q2 Pod launcher contains sixteen games. On firmware advertising `covers`, Arcade opens straight into Cover Flow: every game is a cover with its own illustration (128 x 128 JPEG) from [assets/covers](assets/covers), and **Music in Games** is the last cover, its caption showing on or off. Turn the wheel or swipe, press Centre or tap the centred cover to launch a game (or flip Music in Games), and press Return to leave Arcade. The firmware draws Cover Flow, so no on-device renderer or image decoder is needed. Older firmware shows the same games as an ordinary list, with Music in Games as the last row; turn the wheel to scroll and press Centre or tap to open a game.

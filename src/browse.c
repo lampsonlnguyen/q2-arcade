@@ -12,6 +12,9 @@ static const struct {const char *uri,*title;int game;} games[]={
     {"tempest","Tempest",ARCADE_TEMPEST},{"mahjong","Mahjong",ARCADE_MAHJONG},
     {"oni-out","Oni Out",ARCADE_ONI}
 };
+static const char *plain(const char *s){return s;}
+static const char *(*say)(const char *)=plain;
+void arcade_menu_language(const char *(*translate)(const char *)){say=translate;}
 static int eq(const char *a,const char *b){
     if(!a||!b)return 0;
     while(*a&&*a==*b){++a;++b;}
@@ -72,10 +75,11 @@ size_t arcade_menu_reply(const char *req,char *out,size_t capacity,int *music,in
        !append(&at,&left,covers?"\tok\tcovers\t\n":menu||flip?"\tok\t\t\n":"\tunsupported\t\t\n"))return 0;
     if(menu)for(unsigned i=0;i<sizeof games/sizeof games[0];++i){
         if(!append(&at,&left,"screen\t")||!append(&at,&left,games[i].uri)||
-           !append(&at,&left,"\t")||!append(&at,&left,games[i].title)||
+           !append(&at,&left,"\t")||!append(&at,&left,say(games[i].title))||
            !append(&at,&left,covers?"\t\tcover\t\n":"\t\t\t\n"))return 0;
     }
-    if(menu&&(!append(&at,&left,"switch\tmusic\tMusic in Games\t")||
+    if(menu&&(!append(&at,&left,"switch\tmusic\t")||
+              !append(&at,&left,say("Music in Games"))||!append(&at,&left,"\t")||
               !append(&at,&left,*music?"on":"off")||!append(&at,&left,"\t\t\n")))return 0;
     return (size_t)(at-out);
 }

@@ -9,6 +9,7 @@ Q2_FLAGS = --target=mipsel-linux-gnu -march=mips32r2 -mabi=32 -mfp64 -mnan=2008 
 DIAMOND = src/diamond/diamond.c
 DIAMOND_HEADERS = $(wildcard src/diamond/*.h)
 MAHJONG_DIR = games/mahjong
+SAY = src/say.c src/q2_lang.c
 MAHJONG = $(addprefix $(MAHJONG_DIR)/src/,game.c input.c screen.c)
 MAHJONG_HEADERS = $(wildcard $(MAHJONG_DIR)/src/*.h)
 CRUSH_DIR = games/diamond-crush
@@ -20,21 +21,27 @@ CRUSH_PACKAGED_SOUNDS = $(patsubst $(CRUSH_DIR)/assets/sounds/%,$(CARD)/diamond-
 SYSROOT ?= $(HOME)/.cache/q2/sysroot
 CRUSH_AUDIO_FLAGS = --target=mipsel-linux-gnu --sysroot=$(SYSROOT) -march=mips32r2 -mabi=32 -mfp64 -mnan=2008 -mabs=2008 -fno-strict-aliasing
 CRUSH_AUDIO_OBJECTS = $(addprefix build/crush-audio/,audio.o crt-q2.o audio-worker.o)
-SOURCES = src/app.c src/render.c src/theme.c core/arcade_core.c core/breakout_core.c core/mini_games.c core/game_framework.c core/original_games.c core/pool_core.c core/orbit_core.c core/tempest_core.c core/asteroids_core.c core/oni_core.c $(DIAMOND) $(CRUSH) $(MAHJONG)
+SOURCES = src/app.c src/render.c $(SAY) src/theme.c core/arcade_core.c core/breakout_core.c core/mini_games.c core/game_framework.c core/original_games.c core/pool_core.c core/orbit_core.c core/tempest_core.c core/asteroids_core.c core/oni_core.c $(DIAMOND) $(CRUSH) $(MAHJONG)
 OBJECTS = $(addprefix build/q2/,$(SOURCES:.c=.o) src/platform_q2.o src/browse.o src/menu_service.o)
 CARD = dist/.arcade
 PYTHON ?= python3
 ART = icon-128.png icon.png icon-40.png pane.png
 ART_FILES = $(addprefix $(CARD)/,$(ART))
 
+LANGS = $(wildcard lang/*.q2l lang/*.menu)
+
 all: dist/q2-arcade.zip
+
+$(CARD)/lang/%: lang/%
+	mkdir -p $(@D)
+	cp $< $@
 
 build/crush/sprites.inc: $(CRUSH_DIR)/tools/pack_sprites.py $(CRUSH_SPRITES)
 	mkdir -p $(@D)
 	$(PYTHON) $< $@
 
 $(addprefix build/q2/,$(CRUSH:.c=.o)): build/crush/sprites.inc $(CRUSH_HEADERS)
-build/q2/%.o: %.c $(DIAMOND_HEADERS) $(CRUSH_HEADERS) $(MAHJONG_HEADERS) src/app.h src/browse.h src/font.h src/theme.h core/arcade_core.h core/breakout_core.h core/mini_games.h core/game_framework.h core/original_games.h core/pool_core.h core/orbit_core.h core/tempest_core.h core/asteroids_core.h core/oni_core.h
+build/q2/%.o: %.c $(DIAMOND_HEADERS) $(CRUSH_HEADERS) $(MAHJONG_HEADERS) src/app.h src/say.h src/q2_lang.h src/browse.h src/font.h src/theme.h core/arcade_core.h core/breakout_core.h core/mini_games.h core/game_framework.h core/original_games.h core/pool_core.h core/orbit_core.h core/tempest_core.h core/asteroids_core.h core/oni_core.h
 	mkdir -p $(@D)
 	$(Q2_CC) $(Q2_FLAGS) $(Q2_CFLAGS) -std=c11 -Isrc -Icore -Ibuild/crush -c $< -o $@
 
@@ -85,7 +92,7 @@ $(CARD)/mahjong/LICENSE.txt: $(MAHJONG_DIR)/LICENSE.txt
 	mkdir -p $(@D)
 	cp $< $@
 
-dist/q2-arcade.zip: $(CARD)/mahjong/LICENSE.txt $(CARD)/run $(CARD)/q2-arcade $(CARD)/q2app $(CARD)/LICENSE.txt $(ART_FILES) $(CARD)/diamond-crush/audio-worker $(CARD)/diamond-crush/LICENSE $(CRUSH_PACKAGED_SOUNDS) build/covers.stamp
+dist/q2-arcade.zip: $(CARD)/mahjong/LICENSE.txt $(CARD)/run $(CARD)/q2-arcade $(CARD)/q2app $(CARD)/LICENSE.txt $(ART_FILES) $(CARD)/diamond-crush/audio-worker $(CARD)/diamond-crush/LICENSE $(CRUSH_PACKAGED_SOUNDS) $(addprefix $(CARD)/,$(LANGS)) build/covers.stamp
 	cd dist && rm -f q2-arcade.zip && zip -q q2-arcade.zip $(patsubst dist/%,%,$(filter-out build/covers.stamp,$^)) .arcade/covers/*.jpg
 	$(PYTHON) tools/game_covers.py --check $@
 
@@ -93,11 +100,11 @@ build/app-test build/menu-theme-test build/browse-test: $(DIAMOND) $(DIAMOND_HEA
 
 build/app-test: tests/app_test.c src/app.c src/theme.c $(wildcard core/*.c) src/app.h src/theme.h
 	mkdir -p $(@D)
-	$(CC) $(CFLAGS) -std=c11 -Isrc -Icore -Ibuild/crush -o $@ tests/app_test.c $(DIAMOND) src/app.c src/theme.c core/arcade_core.c core/breakout_core.c core/mini_games.c core/game_framework.c core/original_games.c core/pool_core.c core/orbit_core.c core/tempest_core.c core/asteroids_core.c core/oni_core.c $(CRUSH) $(MAHJONG)
+	$(CC) $(CFLAGS) -std=c11 -Isrc -Icore -Ibuild/crush -o $@ tests/app_test.c $(DIAMOND) src/app.c src/theme.c core/arcade_core.c core/breakout_core.c core/mini_games.c core/game_framework.c core/original_games.c core/pool_core.c core/orbit_core.c core/tempest_core.c core/asteroids_core.c core/oni_core.c $(CRUSH) $(MAHJONG) $(SAY)
 
-build/menu-theme-test: tests/menu_theme_test.c src/app.c src/render.c src/theme.c core/arcade_core.c core/breakout_core.c core/game_framework.c core/original_games.c core/pool_core.c core/orbit_core.c core/tempest_core.c core/asteroids_core.c core/oni_core.c core/original_games.h core/pool_core.h core/orbit_core.h core/tempest_core.h core/asteroids_core.h core/oni_core.h src/app.h src/font.h src/theme.h
+build/menu-theme-test: tests/menu_theme_test.c src/app.c src/render.c $(SAY) src/theme.c core/arcade_core.c core/breakout_core.c core/game_framework.c core/original_games.c core/pool_core.c core/orbit_core.c core/tempest_core.c core/asteroids_core.c core/oni_core.c core/original_games.h core/pool_core.h core/orbit_core.h core/tempest_core.h core/asteroids_core.h core/oni_core.h src/app.h src/font.h src/theme.h
 	mkdir -p $(@D)
-	$(CC) $(CFLAGS) -std=c11 -Isrc -Icore -Ibuild/crush -o $@ tests/menu_theme_test.c src/app.c src/render.c src/theme.c core/arcade_core.c core/breakout_core.c core/mini_games.c core/game_framework.c core/original_games.c core/pool_core.c core/orbit_core.c core/tempest_core.c core/asteroids_core.c core/oni_core.c $(DIAMOND) $(CRUSH) $(MAHJONG)
+	$(CC) $(CFLAGS) -std=c11 -Isrc -Icore -Ibuild/crush -o $@ tests/menu_theme_test.c src/app.c src/render.c $(SAY) src/theme.c core/arcade_core.c core/breakout_core.c core/mini_games.c core/game_framework.c core/original_games.c core/pool_core.c core/orbit_core.c core/tempest_core.c core/asteroids_core.c core/oni_core.c $(DIAMOND) $(CRUSH) $(MAHJONG)
 
 build/theme-test: tests/theme_test.c src/theme.c src/theme.h
 	mkdir -p $(@D)
@@ -122,7 +129,7 @@ build/mini-game-test: tests/mini_game_test.c core/mini_games.c core/mini_games.h
 
 build/browse-test: tests/browse_test.c src/browse.c src/browse.h src/app.h $(wildcard core/*.c) src/app.c src/theme.c
 	mkdir -p $(@D)
-	$(CC) $(CFLAGS) -std=c11 -Isrc -Icore -Ibuild/crush -o $@ tests/browse_test.c src/browse.c src/app.c src/theme.c $(DIAMOND) $(wildcard core/*.c) $(CRUSH) $(MAHJONG)
+	$(CC) $(CFLAGS) -std=c11 -Isrc -Icore -Ibuild/crush -o $@ tests/browse_test.c src/browse.c src/app.c src/theme.c $(DIAMOND) $(wildcard core/*.c) $(CRUSH) $(MAHJONG) $(SAY)
 
 build/pool-test: tests/pool_core_test.c core/pool_core.c core/pool_core.h core/original_games.c
 	mkdir -p $(@D)
@@ -130,17 +137,23 @@ build/pool-test: tests/pool_core_test.c core/pool_core.c core/pool_core.h core/o
 
 build/diamond-test: tests/diamond_test.c $(DIAMOND) $(DIAMOND_HEADERS)
 	mkdir -p $(@D)
-	$(CC) $(CFLAGS) -std=c11 -Isrc -o $@ tests/diamond_test.c $(DIAMOND)
+	$(CC) $(CFLAGS) -std=c11 -Isrc -o $@ tests/diamond_test.c $(DIAMOND) $(SAY)
 
 build/crush-test: $(CRUSH_DIR)/tests/test.c $(CRUSH) $(CRUSH_HEADERS) build/crush/sprites.inc
 	mkdir -p $(@D)
-	$(CC) $(CFLAGS) -std=c11 -I$(CRUSH_DIR)/src -Ibuild/crush -o $@ $(CRUSH_DIR)/tests/test.c $(CRUSH)
+	$(CC) $(CFLAGS) -std=c11 -I$(CRUSH_DIR)/src -Ibuild/crush -o $@ $(CRUSH_DIR)/tests/test.c $(CRUSH) $(SAY)
 
 build/mahjong-test: $(MAHJONG_DIR)/tests/check.c $(MAHJONG) $(MAHJONG_HEADERS)
 	mkdir -p $(@D)
-	$(CC) $(CFLAGS) -std=c11 -I$(MAHJONG_DIR)/src -o $@ $(MAHJONG_DIR)/tests/check.c $(MAHJONG)
+	$(CC) $(CFLAGS) -std=c11 -I$(MAHJONG_DIR)/src -o $@ $(MAHJONG_DIR)/tests/check.c $(MAHJONG) $(SAY)
 
-check: build/mahjong-test build/crush-test build/diamond-test build/pool-test build/browse-test build/mini-game-test build/app-test build/theme-test build/menu-theme-test build/arcade-core-test build/breakout-core-test build/game-framework-test
+build/lang-check: tests/lang_check.c src/q2_lang.c src/q2_lang.h
+	mkdir -p $(@D)
+	$(CC) $(CFLAGS) -g -fsanitize=address,undefined -Isrc -o $@ tests/lang_check.c src/q2_lang.c
+
+check: build/lang-check build/mahjong-test build/crush-test build/diamond-test build/pool-test build/browse-test build/mini-game-test build/app-test build/theme-test build/menu-theme-test build/arcade-core-test build/breakout-core-test build/game-framework-test
+	$(PYTHON) tools/langpack.py check
+	./build/lang-check lang
 	./build/mahjong-test
 	./build/crush-test
 	./build/diamond-test

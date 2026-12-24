@@ -1,0 +1,111 @@
+# sizes 18 17 16 14 12 10 9
+Score	14	72
+Best	14	58
+Lives	14	72
+Level	14	72
+Next	14	92
+You	14	72
+CPU	14	72
+Paused	17	257
+Resume	16	177
+Restart	16	177
+Games	16	177
+Exit	16	177
+Cancel	16	177
+New Game	16	177
+New game	18	100
+New Game?	17	257
+Game Over	17	257
+Game over	15	240
+You Win	17	257
+You won!	18	300
+CPU Wins	17	257
+Mine Hit	17	257
+New Best Time	17	257
+Board Cleared	17	257
+Board clear	18	177
+New High Score	17	257
+Centre to start	17	195
+Centre to launch	14	326
+Centre	14	68
+to launch	14	68
+Wheel to select	14	195
+Wheel to choose, Centre to start	14	255
+Wheel: turn    Centre: fire (hold)	14	334
+Hold the screen: thrust	14	334
+Warp button: hyperspace	14	334
+Warp	14	50
+Clearing a path...	14	326
+Wave %	17	257
+Night %	17	257
+Ready?	17	257
+Beginner	17	161
+Intermediate	17	161
+Expert	17	161
+9 x 9, 10 mines	14	171
+16 x 16, 40 mines	14	171
+30 x 16, 99 mines	14	171
+Game Level	17	251
+Digit	14	92
+Player	14	58
+Player 2	14	72
+Power	14	45
+Place Cue Ball	14	127
+Rolling	14	127
+CPU Aiming	14	127
+Aim	14	127
+TIME	14	90
+BEST	14	72
+PRACTICE	14	110
+SELECT MODE	14	195
+Streak	14	72
+Hexagon	14	78
+Chaos	14	78
+Sweep	14	90
+Twin gates	14	90
+Spiral	14	90
+Rush	14	90
+Wave	14	72
+WAVE CLEARED	18	197
+Next wave incoming	14	197
+Wheel: steer   Centre: fire   Back: pause	14	290
+Wheel or swipe: turn	14	262
+Centre: paper ward behind you	14	262
+Eat every bean. Boxes scare the oni.	14	262
+Oni out, luck in!	17	257
+Round	14	72
+Watch	15	240
+Level up!	15	240
+Your turn	15	240
+Sound: On	15	240
+Sound: Off	15	240
+Continue	15	240
+Quit	15	240
+Centre: play	15	240
+Centre: play again	15	240
+New best!	15	240
+You did it!	15	240
+Hint	18	85
+Undo	18	111
+Shuffle	18	100
+Menu	18	85
+Replace this game?	18	300
+Save failed	18	177
+No pairs - shuffle	18	177
+Blocked	18	177
+Find a match	18	177
+pairs	18	58
+Tap to play again	18	300
+ENDLESS MATCH 3	11	160
+SCORE	11	90
+PAUSED	18	250
+WHEEL SELECT  CENTER SWAP  BACK PAUSE	11	270
+CENTER RESUME  BACK EXIT	13	250
+Sudoku	18	300	menu
+Bricks	18	300	menu
+Solitaire	18	300	menu
+Snake	18	300	menu
+Minesweeper	18	300	menu
+8-Ball Pool	18	300	menu
+Mahjong	18	300	menu
+Music in Games	18	300	menu

@@ -7,6 +7,7 @@
 #include "diamond/diamond.h"
 #include "cat_sprite.h"
 #include "font.h"
+#include "../say.h"
 enum { CENTRE=218,RETURN=170,WHEEL_STEP=13 };
 /* Q2 Orange, Champagne Gold, Black and Silver; lit, each brightens. */
 static const u32 colors[4]={0xfff07820u,0xffd9bd78u,0xff17191du,0xffaeb6c1u};
@@ -267,14 +268,17 @@ static void dim(u32 *p,unsigned st){ /* black at half, as Q2 Pod dims a game und
 
 /* Q2 Pod's caption face; Minimal sets every word in capitals, CAPS_TRACK apart. */
 static char shown(const struct diamond *a,char c){return a->theme.style==DS_MINIMAL&&c>='a'&&c<='z'?(char)(c-32):c;}
+enum{SAY_PX=16,SAY_ROOM=POP_W-32};
 static int text_w(const struct diamond *a,const char *s){
- int w=0,n=0;
+ int w=say_width(s,SAY_PX,SAY_ROOM),n=0;
+ if(w)return w;
  for(;*s;++s){char c=shown(a,*s);if(c>=32&&c<127)w+=font_adv[c-32],++n;}
  if(a->theme.style==DS_MINIMAL&&n)w+=(n-1)*CAPS_TRACK;
  return w;
 }
 static int text(const struct diamond *a,u32 *p,unsigned st,int x,int y,const char *s,u32 c){
- int x0=x;
+ int x0=x,said=say(p,st,x,y,FONT_H,s,SAY_PX,SAY_ROOM,c,0);
+ if(said)return said;
  for(;*s;++s){
   char ch=shown(a,*s);
   if(ch<32||ch>126)continue;

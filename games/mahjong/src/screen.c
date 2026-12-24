@@ -1,5 +1,6 @@
 #include "screen.h"
 #include "font.h"
+#include "../../../src/say.h"
 static void fill(mj_u32 *pixels, unsigned stride, struct mj_rect area, mj_u32 color)
 {
     /* Logical (x, y) becomes (HEIGHT - 1 - y, x) on the portrait panel. */
@@ -14,6 +15,8 @@ static void fill(mj_u32 *pixels, unsigned stride, struct mj_rect area, mj_u32 co
 
 static void text(mj_u32 *pixels, unsigned stride, struct mj_rect area, const char *str, mj_u32 color)
 {
+    if (say(pixels, stride, area.x + area.w / 2, area.y, area.h, str, 18, area.w > 200 ? 300 : area.w - 8, color, 1))
+        return;
     int width = 0;
     for (const char *p = str; *p; ++p)
         width += f20_adv[*p - 32];

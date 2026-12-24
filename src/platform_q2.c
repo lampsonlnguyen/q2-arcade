@@ -4,6 +4,7 @@
  */
 #include "app.h"
 #include "browse.h"
+#include "q2_lang.h"
 long sc(long n,long a,long b,long c,long d,long e,long f);
 __asm__(".text\n.set noreorder\n.globl sc\nsc:\n"
         "move $2, $4\nmove $4, $5\nmove $5, $6\nmove $6, $7\n"
@@ -281,6 +282,9 @@ static unsigned read_file(const char *path,char *out,unsigned size) {
     sc(SYS_CLOSE,fd,0,0,0,0,0);
     return used;
 }
+static long read_text(const char *path,void *to,unsigned long size) {
+    return (long)read_file(path,to,(unsigned)size);
+}
 static unsigned diamond_best(const char *path) {
     u32 best;
     return read_file(path,(char *)&best,sizeof best)==sizeof best && best<=DS_MAX_SEQUENCE?best:0;
@@ -351,6 +355,7 @@ int q2_main(int argc,char **argv) {
        !load_solitaire(SOL_FILE) && load_solitaire(SOL_FIRMWARE))
         app.solitaire_dirty=1;
     load_theme(env);
+    q2l_init(read_text,"/mnt/data",q2_app_path("lang"));
     app.music=arcade_music();
     if(!app.music)take_sound();
     if(game==ARCADE_CRUSH || game==ARCADE_MENU){

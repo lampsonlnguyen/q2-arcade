@@ -59,6 +59,8 @@ jobs:
           python3 tools/game_covers.py --check dist/q2-arcade.zip
           unzip -p dist/q2-arcade.zip .arcade/q2app | grep -Fx 'row=games'
           test -x dist/.arcade/run
+          # Every translation is in the package.
+          test "$(unzip -Z1 dist/q2-arcade.zip '.arcade/lang/*' | wc -l)" -eq "$(ls lang/*.q2l lang/*.menu | wc -l)"
           test -s dist/.arcade/LICENSE.txt
           file dist/.arcade/q2-arcade | grep -E 'ELF 32-bit LSB.*MIPS'
           file dist/.arcade/diamond-crush/audio-worker | grep -E 'ELF 32-bit LSB.*MIPS'
@@ -72,10 +74,10 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.version != '') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v2.4.2')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.version != '') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v2.5.0')
     needs: build
     concurrency:
-      group: release-${{ inputs.version || (github.ref == 'refs/heads/main' && 'v2.4.2') || github.ref_name }}
+      group: release-${{ inputs.version || (github.ref == 'refs/heads/main' && 'v2.5.0') || github.ref_name }}
       cancel-in-progress: false
     runs-on: ubuntu-24.04
     permissions:
@@ -89,7 +91,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.version || (github.ref == 'refs/heads/main' && 'v2.4.2') || github.ref_name }}
+          RELEASE_TAG: ${{ inputs.version || (github.ref == 'refs/heads/main' && 'v2.5.0') || github.ref_name }}
           RELEASE_SHA: ${{ github.sha }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
@@ -104,7 +106,7 @@ jobs:
               exit 1
             fi
             gh release create "$RELEASE_TAG" dist/q2-arcade.zip \
-              --target "$RELEASE_SHA" --generate-notes --title "$RELEASE_TAG"
+              --target "$RELEASE_SHA" --generate-notes --notes "Arcade now shows the language Q2 Pod is set to (System settings, Language), in 33 languages: the menu and every game. The translations are part of the app. With Q2 Pod in English nothing changes." --title "$RELEASE_TAG"
           elif gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             # Fails if the file is already there: a published file is never replaced.
             gh release upload "$RELEASE_TAG" dist/q2-arcade.zip

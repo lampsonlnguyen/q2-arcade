@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "app.h"
+#include "../../../src/say.h"
 static void fill(uint32_t*d,unsigned s,int x,int y,int w,int h,uint32_t c){
     if(x<0){w+=x;x=0;}if(y<0){h+=y;y=0;}
     if(x+w>CRUSH_SCREEN_W)w=CRUSH_SCREEN_W-x;
@@ -91,10 +92,10 @@ void crush_render(const CrushApp *a,uint32_t*d,unsigned s){
     text(d,s,82,12,"DIAMOND BONDED",2,banner_ink);
     piece(d,s,298,9,1,a->light);
     text(d,s,82,35,"Q2 POD",1,banner_sub);
-    text(d,s,232,35,"ENDLESS MATCH 3",1,banner_sub);
-    text(d,s,40,50,"SCORE",1,dim);
+    if(!say(d,s,294,31,14,"ENDLESS MATCH 3",11,160,banner_sub,2))text(d,s,232,35,"ENDLESS MATCH 3",1,banner_sub);
+    if(!say(d,s,40,46,14,"SCORE",11,90,dim,0))text(d,s,40,50,"SCORE",1,dim);
     number(d,s,40,61,a->game.score,1,ink);
-    text(d,s,284,50,"BEST",1,dim);
+    if(!say(d,s,284,46,14,"BEST",11,64,dim,0))text(d,s,284,50,"BEST",1,dim);
     number(d,s,284,61,a->game.best,1,ink);
     /* Light-mode board matches the header's dark navy / crisp outline.
        Sprites remain small prepacked RGBA icons; backing is drawn in C. */
@@ -133,11 +134,13 @@ void crush_render(const CrushApp *a,uint32_t*d,unsigned s){
         piece(d,s,tx-dx,ty-dy,a->game.cell[to/CRUSH_COLS][to%CRUSH_COLS],a->light);
         piece(d,s,fx+dx,fy+dy,a->game.cell[from/CRUSH_COLS][from%CRUSH_COLS],a->light);
     }
-    text(d,s,54,302,"WHEEL SELECT  CENTER SWAP  BACK PAUSE",1,dim);
+    if(!say(d,s,187,298,14,"WHEEL SELECT  CENTER SWAP  BACK PAUSE",11,270,dim,1))
+        text(d,s,54,302,"WHEEL SELECT  CENTER SWAP  BACK PAUSE",1,dim);
     if(a->game.paused){
         fill(d,s,56,115,263,97,panel);
         border(d,s,56,115,263,97,a->accent);
-        text(d,s,118,135,"PAUSED",3,ink);
-        text(d,s,95,180,"CENTER RESUME  BACK EXIT",1,dim);
+        if(!say(d,s,187,132,28,"PAUSED",18,250,ink,1))text(d,s,118,135,"PAUSED",3,ink);
+        if(!say(d,s,187,174,18,"CENTER RESUME  BACK EXIT",13,250,dim,1))
+            text(d,s,95,180,"CENTER RESUME  BACK EXIT",1,dim);
     }
 }

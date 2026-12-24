@@ -4,6 +4,7 @@
  */
 #include "app.h"
 #include "font.h"
+#include "say.h"
 
 static const ArcadeTheme *T; /* the look, for the frame app_render draws */
 static int dimmed;           /* what is drawn now lies under a pop-up's shade, black at half */
@@ -69,8 +70,20 @@ static void face_text(u32 *d,unsigned s,const struct face *f,int x,int y,int h,c
         x+=width+track;
     }
 }
+/* The size of a translation in a role's place. */
+static int size_of(int role) { return role==CAPTION?14:role==CHOICE?16:role==ROW?17:18; }
+static int width_of(int role,const char *str,int room) {
+    int width=say_width(str,size_of(role),room);
+    return width?width:face_width(face_of(role),str,0);
+}
+/* room: the most a translation may take, which is drawn smaller to fit. */
+static void text_in(u32 *d,unsigned s,int x,int y,int h,const char *str,u32 color,int role,int align,int room) {
+    if(!say(d,s,x,y,h,str,size_of(role),room,shaded(color),align))
+        face_text(d,s,face_of(role),x,y,h,str,color,align,0);
+}
 static void text(u32 *d,unsigned s,int x,int y,int h,const char *str,u32 color,int role,int align) {
-    face_text(d,s,face_of(role),x,y,h,str,color,align,0);
+    int left=x-20,right=SCREEN_W-20-x;
+    text_in(d,s,x,y,h,str,color,role,align,align==LEFT?right:align==RIGHT?left:2*(left<right?left:right));
 }
 static const char *digits(unsigned value) {
     static char out[12];
@@ -78,12 +91,13 @@ static const char *digits(unsigned value) {
     do { *--p=(char)('0'+value%10); value/=10; } while(value);
     return p;
 }
+enum { COUNT_ROOM=72 }; /* for a caption beside its number, three to a line */
 /* A caption and its number on the 20 rows from y, from x or ending at it. */
 static void count(u32 *d,unsigned s,int x,int y,const char *name,unsigned value,u32 quiet,u32 ink,int align) {
     const char *n=digits(value);
-    int width=face_width(face_of(CAPTION),name,0)+5;
+    int width=width_of(CAPTION,name,COUNT_ROOM)+5;
     if(align==RIGHT)x-=width+face_width(face_of(CAPTION),n,0);
-    text(d,s,x,y,20,name,quiet,CAPTION,LEFT);
+    text_in(d,s,x,y,20,name,quiet,CAPTION,LEFT,COUNT_ROOM);
     text(d,s,x+width,y,20,n,ink,CAPTION,LEFT);
 }
 /* In the line under the bar. */
@@ -91,7 +105,7 @@ static void score(u32 *d,unsigned s,int x,const char *name,unsigned value,int al
     count(d,s,x,36,name,value,T->quiet,T->ink,align);
 }
 static void caption_over(u32 *d,unsigned s,int x,int y,const char *name,const char *value) {
-    text(d,s,x,y,16,name,T->quiet,CAPTION,MID);
+    text_in(d,s,x,y,16,name,T->quiet,CAPTION,MID,92);
     text(d,s,x,y+18,20,value,T->ink,ROW,MID);
 }
 static void bar(u32 *d,unsigned s,const char *title) {
@@ -139,7 +153,8 @@ static void popup(u32 *d,unsigned s,const ArcadeApp *a,const char *title,const c
         for(;str[n]&&n<23;++n)caps[n]=track&&str[n]>='a'&&str[n]<='z'?(char)(str[n]-32):str[n];
         caps[n]=0;
         if(i<0) {
-            face_text(d,s,face_of(classic?BAR:ROW),SCREEN_W/2,y,POP_ROW,caps,look->title,MID,track);
+            if(!say(d,s,SCREEN_W/2,y,POP_ROW,str,17,POP_W-24,look->title,MID))
+                face_text(d,s,face_of(classic?BAR:ROW),SCREEN_W/2,y,POP_ROW,caps,look->title,MID,track);
             continue;
         }
         if(on&&classic) {
@@ -148,7 +163,9 @@ static void popup(u32 *d,unsigned s,const ArcadeApp *a,const char *title,const c
             if(last)round_box(d,s,POP_X,y+POP_ROW-2*radius,POP_W,2*radius,radius,look->pick);
         } else if(on&&modern) round_box(d,s,POP_X+10,y+1,POP_W-20,POP_ROW-2,6,look->pick);
         else if(on) round_box(d,s,POP_X+76,y+(POP_ROW-6)/2,6,6,3,look->pick);
-        face_text(d,s,face_of(CHOICE),modern?SCREEN_W/2:POP_X+(classic?16:92),y,POP_ROW,caps,
+        int px=modern?SCREEN_W/2:POP_X+(classic?16:92),room=modern?POP_W-36:POP_W-(classic?32:104);
+        if(!say(d,s,px,y,POP_ROW,str,16,room,on?look->pick_text:look->text,modern?MID:LEFT))
+            face_text(d,s,face_of(CHOICE),px,y,POP_ROW,caps,
                   on?look->pick_text:look->text,modern?MID:LEFT,track);
     }
 }
@@ -182,7 +199,7 @@ static void blocks(u32*d,unsigned s,const ArcadeApp*a) {
     caption_over(d,s,54,72,"Score",digits(b->score));
     caption_over(d,s,54,136,"Best",digits(a->best_blocks));
     caption_over(d,s,294,72,"Level",digits(b->level));
-    text(d,s,294,136,16,"Next",T->quiet,CAPTION,MID);
+    text_in(d,s,294,136,16,"Next",T->quiet,CAPTION,MID,92);
     for(int y=0;y<Q2_BOARD_H;++y)
         for(int x=0;x<Q2_BOARD_W;++x){
             int cell=q2_blocks_cell(b,x,y);
@@ -243,9 +260,9 @@ static void ast_wu(u32*d,unsigned s,int x0,int y0,int x1,int y1,u32 c,int alpha)
     if(steep){int t=x0;x0=y0;y0=t;t=x1;x1=y1;y1=t;}
     if(x0>x1){int t=x0;x0=x1;x1=t;t=y0;y0=y1;y1=t;}
     int dx=x1-x0,dy=y1-y0;
-    int gradient=dx?(dy<<16)/dx:0; /* 32-bit: the firmware has no 64-bit division */
+    int gradient=dx?dy*65536/dx:0; /* 32-bit: the firmware has no 64-bit division */
     for(int x=(x0+15)>>4;x<=x1>>4;++x){
-        int yy=y0+(int)((((long long)(x<<4)-x0)*gradient)>>16);
+        int yy=y0+(int)((((long long)x*16-x0)*gradient)>>16);
         int iy=yy>>4,frac=yy&15;
         if(steep){ast_plot(d,s,iy,x,c,alpha*(16-frac)/16);ast_plot(d,s,iy+1,x,c,alpha*frac/16);}
         else{ast_plot(d,s,x,iy,c,alpha*(16-frac)/16);ast_plot(d,s,x,iy+1,c,alpha*frac/16);}
@@ -379,9 +396,9 @@ static void asteroids(u32*d,unsigned s,const ArcadeApp*a){
     int ready_warp=g->alive&&!g->hyper_cool_ms;
     fill(d,s,AST_WARP_X,AST_WARP_Y,AST_WARP_W,AST_WARP_H,0x060b18);
     border(d,s,AST_WARP_X,AST_WARP_Y,AST_WARP_W,AST_WARP_H,ready_warp?0x6fb7ff:0x2a3a55);
-    text(d,s,AST_WARP_X+AST_WARP_W/2,AST_WARP_Y+4,20,"Warp",ready_warp?0x9fd0ff:0x3e5577,CAPTION,MID);
+    text_in(d,s,AST_WARP_X+AST_WARP_W/2,AST_WARP_Y+4,20,"Warp",ready_warp?0x9fd0ff:0x3e5577,CAPTION,MID,AST_WARP_W-6);
     if(g->wave_ms&&g->wave_ms<1800){
-        char w[16]="Wave ";int k=5;const char*v=digits(g->wave+1);while(*v&&k<14)w[k++]=*v++;w[k]=0;
+        const char *w=say_number("Wave %",g->wave+1);
         text(d,s,187,150,24,w,0xffe16a,ROW,MID);
     }
     if(!g->alive&&g->lives&&!g->respawn_ms)text(d,s,187,150,20,"Clearing a path...",0xc9d4e8,CAPTION,MID);
@@ -483,7 +500,7 @@ static void mines_chooser(u32*d,unsigned s,const ArcadeApp*a){
     fill(d,s,x,y,w,h,0x0054e3);                         /* Luna frame */
     for(int i=0;i<MS_CHOOSER_HEAD;i++)                  /* title bar */
         fill(d,s,x,y+i,w,1,i<MS_CHOOSER_HEAD/2?0x0a5fe8-0x000300*(unsigned)(MS_CHOOSER_HEAD/2-i):0x0058e6);
-    text(d,s,x+10,y+5,20,"Game Level",XP_LIGHT,ROW,LEFT);
+    text_in(d,s,x+10,y+5,20,"Game Level",XP_LIGHT,ROW,LEFT,w-20);
     fill(d,s,x+3,y+MS_CHOOSER_HEAD,w-6,h-MS_CHOOSER_HEAD-3,0xece9d8);
     for(int i=0;i<MS_LEVELS;i++){
         int ry=y+MS_CHOOSER_HEAD+i*MS_CHOOSER_ROW,on=i==a->mines_level;
@@ -493,17 +510,17 @@ static void mines_chooser(u32*d,unsigned s,const ArcadeApp*a){
         disc(d,s,x+20,ry+MS_CHOOSER_ROW/2+1,6,on?XP_LIGHT:0x7f9db9);
         disc(d,s,x+20,ry+MS_CHOOSER_ROW/2+1,5,XP_LIGHT);
         if(on)disc(d,s,x+20,ry+MS_CHOOSER_ROW/2+1,2,0x21a121);
-        text(d,s,x+34,ry+2,20,names[i],ink,ROW,LEFT);
-        text(d,s,x+34,ry+21,16,sizes[i],quiet,CAPTION,LEFT);
+        text_in(d,s,x+34,ry+2,20,names[i],ink,ROW,LEFT,w-110);
+        text_in(d,s,x+34,ry+21,16,sizes[i],quiet,CAPTION,LEFT,w-100);
         unsigned best=a->best_mines[i];
         char str[16];int n=0;
         if(best){const char*v=digits(best);while(*v&&n<10)str[n++]=*v++;str[n++]='s';}
         else{str[n++]='-';str[n++]='-';}
         str[n]=0;
-        text(d,s,x+w-14,ry+2,20,"Best",quiet,CAPTION,RIGHT);
+        text_in(d,s,x+w-14,ry+2,20,"Best",quiet,CAPTION,RIGHT,58);
         text(d,s,x+w-14,ry+19,20,str,ink,ROW,RIGHT);
     }
-    text(d,s,SCREEN_W/2,y+h-27,22,"Wheel to choose, Centre to start",0x333333,CAPTION,MID);
+    text_in(d,s,SCREEN_W/2,y+h-27,22,"Wheel to choose, Centre to start",0x333333,CAPTION,MID,w-16);
 }
 static void minesweeper(u32*d,unsigned s,const ArcadeApp*a){
     const Q2Mini*g=&a->mini;
@@ -659,8 +676,8 @@ static void originals(u32*d,unsigned s,const ArcadeApp*a){
             disc(d,s,187+R_PAD*original_cos(angle)/65536,174+R_PAD*original_sin(angle)/65536,3,T->lit);
         disc(d,s,187+b->x/65536,174+b->y/65536,4,T->ink);
         if(b->state==AIM){
-            text(d,s,187,156,18,"Centre",T->quiet,CAPTION,MID);
-            text(d,s,187,174,18,"to launch",T->quiet,CAPTION,MID);
+            text_in(d,s,187,156,18,"Centre",T->quiet,CAPTION,MID,68);
+            text_in(d,s,187,174,18,"to launch",T->quiet,CAPTION,MID,68);
         }
     }else if(g->kind==ORIGINAL_SOLITAIRE){
         solitaire(d,s,a);
@@ -691,8 +708,8 @@ static void pool_render(u32*d,unsigned s,const ArcadeApp*a){
     const Q2Pool*p=&a->pool;
     static const u32 colors[]={0xf8f8ee,0xf6c332,0x2559cc,0xd02f35,0x753ba2,0xf08025,0x15875b,0x872e28,0x171717};
     bar(d,s,"8-Ball Pool");
-    text(d,s,27,34,20,"Player",p->turn?T->quiet:T->ink,CAPTION,LEFT);
-    text(d,s,348,34,20,p->local?"Player 2":"CPU",p->turn?T->ink:T->quiet,CAPTION,RIGHT);
+    text_in(d,s,27,34,20,"Player",p->turn?T->quiet:T->ink,CAPTION,LEFT,58);
+    text_in(d,s,348,34,20,p->local?"Player 2":"CPU",p->turn?T->ink:T->quiet,CAPTION,RIGHT,72);
     for(int k=0;k<2;k++)for(int i=0;i<7;i++){
         int g=p->group[k],ball=g==2?9+i:1+i;
         int x=k?205+i*10:95+i*10;
@@ -745,11 +762,11 @@ static void pool_render(u32*d,unsigned s,const ArcadeApp*a){
             int n=i%10;for(int yy=0;yy<5;yy++)for(int xx=0;xx<3;xx++)if(digits[n]&(1u<<(14-yy*3-xx)))fill(d,s,x-1+xx,y-2+yy,1,1,0x242424);
         }else disc(d,s,x-2,y-2,2,0xffffff);
     }
-    text(d,s,27,276,18,"Power",T->quiet,CAPTION,LEFT);
+    text_in(d,s,27,276,18,"Power",T->quiet,CAPTION,LEFT,POOL_POWER_X-31);
     fill(d,s,POOL_POWER_X,281,POOL_POWER_W,9,T->rest);
     fill(d,s,POOL_POWER_X,281,p->power*POOL_POWER_W/100,9,0xe8bc42);
-    text(d,s,348,276,18,p->ball_in_hand?"Place Cue Ball":p->moving?"Rolling":p->turn&&!p->local?"CPU Aiming":"Aim",
-         T->ink,CAPTION,RIGHT);
+    text_in(d,s,348,276,18,p->ball_in_hand?"Place Cue Ball":p->moving?"Rolling":p->turn&&!p->local?"CPU Aiming":"Aim",
+         T->ink,CAPTION,RIGHT,348-POOL_POWER_X-POOL_POWER_W-6);
 }
 
 static void orbit_dot(u32*d,unsigned s,int mode,int radius,int angle,int size,u32 color){
@@ -767,9 +784,10 @@ static void orbit_render(u32*d,unsigned s,const ArcadeApp*a){
     static const u32 neon[]={0x35d6ef,0x9d91ff,0xf8b44e,0x56d99b};
     fill(d,s,0,0,SCREEN_W,SCREEN_H,0x080d19);
     bar(d,s,"Orbit");
-    text(d,s,28,36,20,"TIME",0xaab8ce,CAPTION,LEFT);
-    orbit_time(d,s,78,36,o->time_ms,LEFT,0xffffff);
-    text(d,s,347,36,20,o->mode==ORBIT_ZEN?"PRACTICE":"BEST",0xaab8ce,CAPTION,RIGHT);
+    int time_x=34+width_of(CAPTION,"TIME",90);
+    text_in(d,s,28,36,20,"TIME",0xaab8ce,CAPTION,LEFT,90);
+    orbit_time(d,s,time_x<78?78:time_x,36,o->time_ms,LEFT,0xffffff);
+    text_in(d,s,347,36,20,o->mode==ORBIT_ZEN?"PRACTICE":"BEST",0xaab8ce,CAPTION,RIGHT,110);
     if(o->mode!=ORBIT_ZEN)orbit_time(d,s,347,56,a->best_orbit[o->mode],RIGHT,0xffffff);
     int level=orbit_level(o);
     u32 accent=neon[(o->mode+(unsigned)level)%4u];
@@ -813,17 +831,17 @@ static void orbit_render(u32*d,unsigned s,const ArcadeApp*a){
     stroke(d,s,bx,by,cx,cy,0xffffff,2);
     if(o->ready){
         fill(d,s,84,113,207,124,0x101d31);
-        text(d,s,187,119,25,"SELECT MODE",0xaab8ce,CAPTION,MID);
-        text(d,s,187,149,28,orbit_name(o->mode),neon[o->mode],BAR,MID);
+        text_in(d,s,187,119,25,"SELECT MODE",0xaab8ce,CAPTION,MID,195);
+        text_in(d,s,187,149,28,orbit_name(o->mode),neon[o->mode],BAR,MID,150);
         text(d,s,99,149,28,"<",0xffffff,ROW,MID);
         text(d,s,276,149,28,">",0xffffff,ROW,MID);
-        text(d,s,187,181,22,"Wheel to select",0xaab8ce,CAPTION,MID);
-        text(d,s,187,205,22,"Centre to start",0xffffff,ROW,MID);
+        text_in(d,s,187,181,22,"Wheel to select",0xaab8ce,CAPTION,MID,195);
+        text_in(d,s,187,205,22,"Centre to start",0xffffff,ROW,MID,195);
     }
     /* Inset from the panel's rounded bottom corners. */
-    text(d,s,58,294,17,orbit_name(o->mode),accent,CAPTION,LEFT);
+    text_in(d,s,58,294,17,orbit_name(o->mode),accent,CAPTION,LEFT,78);
     if(!o->ready){
-        text(d,s,187,294,17,orbit_pattern_name(o->pattern),accent,CAPTION,MID);
+        text_in(d,s,187,294,17,orbit_pattern_name(o->pattern),accent,CAPTION,MID,90);
         count(d,s,317,294,"Streak",o->combo,0xaab8ce,0xffffff,RIGHT);
     }
 }
@@ -894,10 +912,10 @@ static void tempest_render(u32*d,unsigned s,const ArcadeApp*a){
     if(g->ready||g->intermission_ms){
         fill(d,s,83,133,209,77,0x10182b);
         border(d,s,83,133,209,77,web);
-        text(d,s,187,139,29,g->ready?"TEMPEST":"WAVE CLEARED",0xffe16a,BAR,MID);
-        text(d,s,187,174,25,g->ready?"Centre to start":"Next wave incoming",0xffffff,CAPTION,MID);
+        text_in(d,s,187,139,29,g->ready?"TEMPEST":"WAVE CLEARED",0xffe16a,BAR,MID,197);
+        text_in(d,s,187,174,25,g->ready?"Centre to start":"Next wave incoming",0xffffff,CAPTION,MID,197);
     }
-    text(d,s,187,297,18,"Wheel: steer   Centre: fire   Back: pause",0xb4c7e3,CAPTION,MID);
+    text_in(d,s,187,297,18,"Wheel: steer   Centre: fire   Back: pause",0xb4c7e3,CAPTION,MID,290);
 }
 /* Oni Out: a temple garden at night. Raked gravel and hedge between stone-edged paths, under the
  * tiles of an eave, drawn once for each maze and kept; everything that moves goes over it.
@@ -1198,11 +1216,11 @@ static void oni_render(u32*d,unsigned s,const ArcadeApp*a){
         daruma(d,s,102*16,103*16,ONI_RIGHT,34,0,1);
         oni_foe(d,s,274*16,105*16,ONI_LEFT,32,2,skins[0],0);
         text(d,s,187,85,34,"ONI OUT",0xffffff,BAR,MID);
-        text(d,s,187,130,20,"Wheel or swipe: turn",0xf0e4d4,CAPTION,MID);
-        text(d,s,187,150,20,"Centre: paper ward behind you",0xf0e4d4,CAPTION,MID);
-        text(d,s,187,174,20,"Eat every bean. Boxes scare the oni.",0xbcaaa4,CAPTION,MID);
+        text_in(d,s,187,130,20,"Wheel or swipe: turn",0xf0e4d4,CAPTION,MID,262);
+        text_in(d,s,187,150,20,"Centre: paper ward behind you",0xf0e4d4,CAPTION,MID,262);
+        text_in(d,s,187,174,20,"Eat every bean. Boxes scare the oni.",0xbcaaa4,CAPTION,MID,262);
         if(a->best_oni){
-            int w=face_width(face_of(CAPTION),"Best",0)+5+face_width(face_of(CAPTION),digits(a->best_oni),0);
+            int w=width_of(CAPTION,"Best",COUNT_ROOM)+5+face_width(face_of(CAPTION),digits(a->best_oni),0);
             count(d,s,187-w/2,204,"Best",a->best_oni,0xbcaaa4,0xffffff,LEFT);
         }
         text(d,s,187,240,22,"Centre to start",0xffe16a,ROW,MID);
@@ -1218,12 +1236,11 @@ static void oni_render(u32*d,unsigned s,const ArcadeApp*a){
     }
     for(unsigned i=0;i+1<g->lives;i++)daruma(d,s,(324-(int)i*18)*16,mid*16,ONI_DOWN,12,0,0);
     if(g->phase==ONI_READY||g->phase==ONI_CLEARED){
-        const char*say=g->phase==ONI_CLEARED?"Oni out, luck in!":g->level==1?"Ready?":0;
-        char w[16]="Night ";
-        if(!say){int k=6;const char*v=digits(g->level);while(*v&&k<14)w[k++]=*v++;w[k]=0;say=w;}
-        int wide=face_width(face_of(ROW),say,0)+32;
+        const char*line=g->phase==ONI_CLEARED?"Oni out, luck in!":g->level==1?"Ready?":0;
+        if(!line)line=say_number("Night %",g->level);
+        int wide=width_of(ROW,line,240)+32;
         round_box(d,s,187-wide/2,143,wide,30,8,0x17111a);
-        text(d,s,187,143,30,say,0xffe16a,ROW,MID);
+        text_in(d,s,187,143,30,line,0xffe16a,ROW,MID,240);
     }
 }
 void app_render(const ArcadeApp *a, u32 *d, unsigned s) {
